@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { 
   getFirestore, 
@@ -34,7 +35,7 @@ import {
 
 const firebaseConfig = {
   apiKey: "AIzaSyApQKidFpwPxTWVG0Hi31YvA6oDRopHOvc",
-  authDomain: "codebyteprojecttracker.firebaseapp.com",
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN?.trim() || "codebyteprojecttracker.firebaseapp.com",
   projectId: "codebyteprojecttracker",
   storageBucket: "codebyteprojecttracker.firebasestorage.app",
   messagingSenderId: "305333414551",

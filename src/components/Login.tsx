@@ -1,30 +1,32 @@
 import { useState } from "react";
 import { signInWithPopup, signOut } from "firebase/auth";
 import { auth, googleProvider, teamService, adminService } from "../firebase";
-import { Shield, AlertTriangle, Database } from "lucide-react";
+import { Shield, AlertTriangle } from "lucide-react";
 import Logo from "./Logo";
 
 interface LoginProps {
   onLoginSuccess: (email: string, name: string, isDemo?: boolean) => void;
-  isLive: boolean;
-  dbError: string | null;
 }
 
-export default function Login({ onLoginSuccess, isLive, dbError }: LoginProps) {
+export default function Login({ onLoginSuccess }: LoginProps) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
 
+  const [checkingAccess, setCheckingAccess] = useState(false);
   const handleGoogleLogin = async () => {
     if (!auth || !googleProvider) {
       setError("Firebase Authentication is not initialized properly.");
       return;
     }
     setLoading(true);
+    let checkingRoster = false;
     setError(null);
 
     try {
       // Sign in using popup
       const result = await signInWithPopup(auth, googleProvider);
+      checkingRoster = true;
+      setCheckingAccess(true);
       const user = result.user;
       
       if (!user || !user.email) {
@@ -38,7 +40,7 @@ export default function Login({ onLoginSuccess, isLive, dbError }: LoginProps) {
       const teamRecord = await teamService.checkEmailRegistered(email);
       const isAdminUser = await adminService.checkIsAdmin(email);
 
-      if (teamRecord || isAdminUser) {
+      if ((teamRecord && teamRecord.status !== "Deactivated") || isAdminUser) {
         // Whitelisted!
         onLoginSuccess(email, teamRecord ? teamRecord.name : displayName, false);
       } else {
@@ -49,7 +51,13 @@ export default function Login({ onLoginSuccess, isLive, dbError }: LoginProps) {
     } catch (err: any) {
       console.error("Login failed:", err);
       // Handle the case where popup is blocked or closed
-      if (err.code === "auth/popup-closed-by-user") {
+      if (checkingRoster && err.code === "permission-denied") {
+        setError("Google sign-in succeeded, but the portal could not verify your CodeByte access. Contact your administrator.");
+      } else if (err.code === "auth/network-request-failed") {
+        setError("Could not reach Google or Firebase sign-in on this connection. Try again.");
+      } else if (err.code === "auth/popup-blocked") {
+        setError("Allow popups for this portal, then select Sign in with Google again.");
+      } else if (err.code === "auth/popup-closed-by-user") {
         setError("Login popup was closed. Please try again.");
       } else if (err.code === "auth/unauthorized-domain" || (err.message && err.message.includes("unauthorized-domain"))) {
         setError("unauthorized-domain");
@@ -57,6 +65,7 @@ export default function Login({ onLoginSuccess, isLive, dbError }: LoginProps) {
         setError(err.message || "An unexpected error occurred during sign-in.");
       }
     } finally {
+      setCheckingAccess(false);
       setLoading(false);
     }
   };
@@ -114,9 +123,9 @@ export default function Login({ onLoginSuccess, isLive, dbError }: LoginProps) {
           <div className="space-y-4">
             <button
               onClick={handleGoogleLogin}
-              disabled={loading || !isLive}
+              disabled={loading || !auth || !googleProvider}
               className={`w-full flex justify-center items-center gap-3 py-2.5 px-4 border border-slate-200 rounded-xl bg-white hover:bg-slate-50 text-sm font-semibold text-slate-700 shadow-sm transition ${
-                (!isLive || loading) ? "opacity-50 cursor-not-allowed" : ""
+                (loading || !auth || !googleProvider) ? "opacity-50 cursor-not-allowed" : ""
               }`}
             >
               <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none">
@@ -125,19 +134,8 @@ export default function Login({ onLoginSuccess, isLive, dbError }: LoginProps) {
                 <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" fill="#FBBC05" />
                 <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
               </svg>
-              {loading ? "Verifying Access..." : "Sign in with Google"}
+              {checkingAccess ? "Checking CodeByte access…" : loading ? "Waiting for Google…" : "Sign in with Google"}
             </button>
-          </div>
-
-          {/* Database Info */}
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-400">
-            <div className="flex items-center gap-1">
-              <Database className="w-3.5 h-3.5 text-slate-400" />
-              <span>
-                {isLive ? "Live Connected to Firestore" : dbError || "Offline Fallback Cache Enabled"}
-              </span>
-            </div>
-            <span className="font-mono bg-slate-100 px-1.5 py-0.5 rounded text-slate-500">v1.2.0</span>
           </div>
 
         </div>

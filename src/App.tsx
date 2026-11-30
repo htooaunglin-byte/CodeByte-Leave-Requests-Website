@@ -19,7 +19,7 @@ import {
   Settings as SettingsIcon
 } from "lucide-react";
 import { teamService, auth, db, leaveService, adminService, assetService } from "./firebase";
-import { signOut } from "firebase/auth";
+import { onAuthStateChanged, signOut } from "firebase/auth";
 import {
   TeamMember,
   LeaveRequest,
@@ -67,10 +67,25 @@ const FAKE_DEMO_EMAILS = new Set([
 
 export default function App() {
   // Authentication State
-  const [user, setUser] = useState<{ email: string; name: string } | null>(() => {
-    const saved = localStorage.getItem("codebyte_auth_user");
-    return saved ? JSON.parse(saved) : null;
+  const [profile, setUser] = useState<{ email: string; name: string } | null>(() => {
+    try { return JSON.parse(localStorage.getItem("codebyte_auth_user") || "null"); }
+    catch { return null; }
   });
+  const [sessionEmail, setSessionEmail] = useState<string | null>(null);
+  const [restoringSession, setRestoringSession] = useState(!!auth);
+  useEffect(() => {
+    if (!auth) return;
+    return onAuthStateChanged(auth, account => {
+      const email = account?.email?.trim().toLowerCase() || null;
+      setSessionEmail(email);
+      if (!email) {
+        setUser(null);
+        localStorage.removeItem("codebyte_auth_user");
+      }
+      setRestoringSession(false);
+    });
+  }, []);
+  const user = sessionEmail && profile?.email === sessionEmail ? profile : null;
 
   // Navigation & View State
   const [currentView, setCurrentView] = useState<ViewType>("leave-requests");
@@ -107,7 +122,7 @@ export default function App() {
 
   // Connection Status (Firestore Live vs. LocalStorage Fallback)
   const [isLive, setIsLive] = useState<boolean>(false);
-  const [dbError, setDbError] = useState<string | null>(null);
+
 
   // Toast Notifications State
   const [toasts, setToasts] = useState<Array<{ id: string; message: string; type: "success" | "error" | "warning" | "info" }>>([]);
@@ -215,6 +230,7 @@ export default function App() {
   };
 
   useEffect(() => {
+    if (!user?.email) return;
     let unsubscribe = () => {};
     let timeoutId: any;
 
@@ -263,7 +279,7 @@ export default function App() {
       unsubscribe();
       clearTimeout(timeoutId);
     };
-  }, [isLive]);
+  }, [isLive, user?.email]);
 
   // Subscribe to Team Members (never auto-seed random fake names)
   const loadOfflineTeam = () => {
@@ -285,6 +301,7 @@ export default function App() {
   };
 
   useEffect(() => {
+    if (!user?.email) return;
     let unsubscribe = () => {};
     let timeoutId: any;
     
@@ -302,7 +319,7 @@ export default function App() {
           );
           setTeamMembers(cleanedTeam);
           setIsLive(true);
-          setDbError(null);
+
           try {
             localStorage.setItem("codebyte_fallback_team", JSON.stringify(cleanedTeam));
           } catch (e) {
@@ -311,7 +328,7 @@ export default function App() {
         },
         (error) => {
           clearTimeout(timeoutId);
-          setDbError(error.message || "Failed to sync team database.");
+          console.warn("Team subscription failed:", error.code);
           setIsLive(false);
           loadOfflineTeam();
         }
@@ -325,10 +342,11 @@ export default function App() {
       unsubscribe();
       clearTimeout(timeoutId);
     };
-  }, []);
+  }, [user?.email]);
 
   // Subscribe to Leave Requests (without fake sample leaves)
   useEffect(() => {
+    if (!user?.email) return;
     let unsubscribe = () => {};
     let timeoutId: any;
 
@@ -1013,8 +1031,9 @@ export default function App() {
   };
 
   // If unauthenticated, show Login
+  if (restoringSession && profile) return <main role="status" className="p-6">Restoring your session…</main>;
   if (!user) {
-    return <Login onLoginSuccess={handleLoginSuccess} isLive={isLive} dbError={dbError} />;
+    return <Login onLoginSuccess={handleLoginSuccess} />;
   }
 
   return (
