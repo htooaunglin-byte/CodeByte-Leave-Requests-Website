@@ -106,6 +106,47 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Equipment issue reports: employees report only their current assigned assets.
+    // Reports remain readable by their author after the equipment is returned.
+    function verifiedAccount() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    match /asset_issues/{issueId} {
+      function validIssueCreation() {
+        let d = request.resource.data;
+        let keys = ['assetId', 'assetCode', 'assetName', 'reporterEmail',
+          'affectedItem', 'issueType', 'priority', 'description', 'status',
+          'adminResponse', 'createdAt', 'updatedAt', 'updatedByEmail'];
+        return d.keys().hasAll(keys) && d.keys().hasOnly(keys) &&
+          d.assetId is string && d.assetId.size() > 0 && d.assetId.size() <= 1500 &&
+          d.assetId.matches('^[^/]+$') && d.assetCode is string && d.assetName is string &&
+          d.reporterEmail == userEmail() && d.updatedByEmail == userEmail() &&
+          d.affectedItem is string && d.affectedItem.size() > 0 && d.affectedItem.size() <= 200 &&
+          d.issueType in ['Screen / display', 'Battery / power', 'Charging problem',
+            'Physical damage', 'Performance / functionality', 'Missing equipment', 'Other'] &&
+          d.priority in ['Minor', 'Major', 'Critical'] &&
+          d.description is string && d.description.size() > 0 && d.description.size() <= 2000 &&
+          d.status == 'Reported' && d.adminResponse == '' &&
+          d.createdAt == request.time && d.updatedAt == request.time;
+      }
+      function mayReportAsset() {
+        let d = request.resource.data;
+        let asset = get(/databases/$(database)/documents/assets/$(d.assetId)).data;
+        return asset.get('deletedAt', null) == null &&
+          asset.assetCode == d.assetCode && asset.assetName == d.assetName &&
+          (isAdmin() || (asset.status == 'Assigned' && asset.assignedEmployeeEmail == userEmail()));
+      }
+      allow get, list: if verifiedAccount() && (isAdmin() || resource.data.reporterEmail == userEmail());
+      allow create: if verifiedAccount() && validIssueCreation() && mayReportAsset();
+      allow update: if verifiedAccount() && isAdmin() && resource.data.status != 'Resolved' &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'adminResponse', 'updatedAt', 'updatedByEmail']) &&
+        request.resource.data.status in ['Reported', 'Under review', 'In progress', 'Resolved'] &&
+        request.resource.data.adminResponse is string && request.resource.data.adminResponse.size() <= 2000 &&
+        (request.resource.data.status != 'Resolved' || request.resource.data.adminResponse.size() > 0) &&
+        request.resource.data.updatedAt == request.time && request.resource.data.updatedByEmail == userEmail();
+      allow delete: if false;
+    }
+
     // 6. Asset Activity Audit Logs (/asset_logs/{logId})
     // Audit logs are append-only for admins and cannot be modified or deleted.
     match /asset_logs/{logId} {

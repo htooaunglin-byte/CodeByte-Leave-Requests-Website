@@ -1,12 +1,12 @@
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { 
-  Users, 
-  CheckCircle2, 
-  Clock, 
-  AlertTriangle, 
-  Wifi, 
-  WifiOff, 
+import {
+  Users,
+  CheckCircle2,
+  Clock,
+  AlertTriangle,
+  Wifi,
+  WifiOff,
   LogOut,
   Menu,
   X,
@@ -19,6 +19,7 @@ import {
   Settings as SettingsIcon
 } from "lucide-react";
 import { teamService, auth, db, leaveService, adminService, assetService } from "./firebase";
+import { assetIssueService, issueTimestamp } from "./assetIssues";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import {
   TeamMember,
@@ -27,7 +28,7 @@ import {
   CompanyAsset,
   AssetAssignment,
   AssetActivityLog,
-  AssetCondition,
+  AssetCondition, AssetIssue, AssetIssueInput, AssetIssueStatus,
   getDaysDifference,
   formatWithDayOfWeek,
   getRentalAlertInfo,
@@ -90,9 +91,11 @@ export default function App() {
   // Navigation & View State
   const [currentView, setCurrentView] = useState<ViewType>("leave-requests");
   const [focusedAssetId, setFocusedAssetId] = useState<string | null>(null);
+  const [focusedIssueId, setFocusedIssueId] = useState<string | null>(null);
   const [focusedMemberId, setFocusedMemberId] = useState<string | null>(null);
 
   const handleNavigateToAsset = (assetId: string) => {
+    setFocusedIssueId(null);
     setFocusedAssetId(assetId);
     setCurrentView("company-assets");
     setIsSidebarOpen(false);
@@ -103,7 +106,7 @@ export default function App() {
     setCurrentView("team-management");
     setIsSidebarOpen(false);
   };
-  
+
   // Data States
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([]);
@@ -113,12 +116,14 @@ export default function App() {
   const [assetLogs, setAssetLogs] = useState<AssetActivityLog[]>([]);
   const prevLeaveRequestsRef = useRef<LeaveRequest[]>([]);
   const isFirstLeaveLoadRef = useRef<boolean>(true);
-  
+
   const [loadingLeaves, setLoadingLeaves] = useState<boolean>(true);
   const [loadingAssets, setLoadingAssets] = useState<boolean>(true);
-  
+
   const [assetError, setAssetError] = useState<string | null>(null);
   const [assetRetry, setAssetRetry] = useState(0);
+  const [issueRetry, setIssueRetry] = useState(0);
+  const [issueState, setIssueState] = useState<{scope: string; issues: AssetIssue[]; loading: boolean; error: string | null}>({scope: "", issues: [], loading: true, error: null});
 
   // Connection Status (Firestore Live vs. LocalStorage Fallback)
   const [isLive, setIsLive] = useState<boolean>(false);
@@ -217,6 +222,19 @@ export default function App() {
 
   const currentUserEmail = user?.email?.toLowerCase().trim() || "";
   const isAdmin = ADMIN_EMAILS.some(e => e.toLowerCase().trim() === currentUserEmail);
+  const issueScope = `${currentUserEmail}:${isAdmin ? "admin" : "employee"}`;
+  const issues = issueState.scope === issueScope ? issueState.issues : [];
+  const loadingIssues = issueState.scope !== issueScope || issueState.loading;
+  const issueError = issueState.scope === issueScope ? issueState.error : null;
+  const heldAssetIds = issues.filter(i => i.status !== "Resolved" && i.priority !== "Minor").map(i => i.assetId);
+  useEffect(() => {
+    setIssueState({scope: issueScope, issues: [], loading: !!currentUserEmail, error: null});
+    if (!currentUserEmail) return;
+    return assetIssueService.subscribe(isAdmin, currentUserEmail,
+      list => setIssueState({scope: issueScope, issues: list, loading: false, error: null}),
+      err => setIssueState({scope: issueScope, issues: [], loading: false, error: (err as any)?.code === "permission-denied" ? "Cannot read equipment reports. Check your verified Google account and the published Firestore rules." : "Cannot load equipment reports. Check your connection and retry."})
+    );
+  }, [issueScope, currentUserEmail, isAdmin, issueRetry]);
 
   // Subscribe to Admins list
   const loadOfflineAdminsInApp = () => {
@@ -314,7 +332,7 @@ export default function App() {
     if (!user?.email) return;
     let unsubscribe = () => {};
     let timeoutId: any;
-    
+
     if (db) {
       timeoutId = setTimeout(() => {
         setIsLive(false);
@@ -593,6 +611,7 @@ export default function App() {
     assetId: string;
     employee: TeamMember;
     assignedDate: string;
+    expectedReturnDate?: string;
     conditionAtHandover: AssetCondition;
     accessoriesHandedOver: string[];
     assignmentNotes?: string;
@@ -638,17 +657,41 @@ export default function App() {
     showToast(`Asset removed from inventory.`, "success");
   };
 
+  const handleCreateIssue = async (input: AssetIssueInput) => {
+    if (!user) throw new Error("Sign in first.");
+    await assetIssueService.create(input);
+    showToast("Equipment issue reported to administrators.", "success");
+  };
+  const handleUpdateIssue = async (issue: AssetIssue, status: AssetIssueStatus, response: string) => {
+    if (!user || !isAdmin) throw new Error("Administrator access required.");
+    await assetIssueService.update(issue, status, response);
+    showToast(status === "Resolved" ? "Equipment issue resolved." : "Issue updated.", "success");
+  };
+
   // Notifications Builder
   const getNotifications = () => {
     const list: Array<{
       id: string;
-      type: "leave_pending" | "leave_resolved";
+      type: "leave_pending" | "leave_resolved" | "asset_issue";
+      issueId?: string;
       title: string;
       description: string;
       dateStr?: string;
       linkView: ViewType;
       isRead: boolean;
     }> = [];
+
+    // Live in-app issue notifications, scoped per signed-in account.
+    issues.forEach(issue => {
+      const isNew = isAdmin && issue.status === "Reported";
+      const isUpdate = !isAdmin && issue.reporterEmail === currentUserEmail && issueTimestamp(issue.updatedAt) > issueTimestamp(issue.createdAt);
+      if (!isNew && !isUpdate) return;
+      const id = `asset-issue-${currentUserEmail}-${issue.id}-${isNew ? "new" : issueTimestamp(issue.updatedAt)}`;
+      list.push({id, type: "asset_issue", issueId: issue.id,
+        title: isNew ? `${issue.priority} equipment issue` : `Equipment issue: ${issue.status}`,
+        description: `${issue.assetCode} · ${issue.issueType}${isNew ? ` · ${issue.reporterEmail}` : issue.adminResponse ? ` · ${issue.adminResponse.slice(0, 120)}` : ""}`,
+        linkView: "company-assets", isRead: readNotificationIds.includes(id)});
+    });
 
     // Leave Requests notifications
     leaveRequests.forEach(req => {
@@ -689,8 +732,8 @@ export default function App() {
 
     // Leave Limits Notifications
     const currentYr = new Date().getFullYear().toString();
-    const myApprovedLeavesInYear = leaveRequests.filter(req => 
-      req.requestorEmail?.toLowerCase().trim() === currentUserEmail && 
+    const myApprovedLeavesInYear = leaveRequests.filter(req =>
+      req.requestorEmail?.toLowerCase().trim() === currentUserEmail &&
       req.status === "Approved" &&
       (req.startDate ? req.startDate.substring(0, 4) === currentYr : true)
     );
@@ -843,16 +886,16 @@ export default function App() {
     return (
       <>
         {/* Click outside backdrop */}
-        <div 
-          className="fixed inset-0 z-[60] cursor-default" 
-          onClick={() => setIsNotificationOpen(false)} 
+        <div
+          className="fixed inset-0 z-[60] cursor-default"
+          onClick={() => setIsNotificationOpen(false)}
         />
-        
+
         {/* Notification Dropdown Panel */}
         <div className={`
           cb-notification-panel fixed z-[61] bg-white dark:bg-[#0f111a] border border-slate-200/80 dark:border-white/10 rounded-2xl shadow-xl overflow-hidden animate-fade-in max-h-[480px] flex flex-col
-          ${isNotificationFromSidebar 
-            ? "left-4 lg:left-[272px] top-20 lg:top-[120px] w-[calc(100vw-32px)] sm:w-96" 
+          ${isNotificationFromSidebar
+            ? "left-4 lg:left-[272px] top-20 lg:top-[120px] w-[calc(100vw-32px)] sm:w-96"
             : "right-4 top-16 w-[calc(100vw-32px)] sm:w-96"
           }
         `}>
@@ -867,7 +910,7 @@ export default function App() {
               )}
             </div>
             {notifications.length > 0 && (
-              <button 
+              <button
                 onClick={() => clearAllNotifications()}
                 className="text-xs text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 font-bold hover:underline transition cursor-pointer"
               >
@@ -993,23 +1036,29 @@ export default function App() {
             {notifications.length === 0 ? (
               <div className="p-8 text-center text-slate-400 text-xs italic flex flex-col items-center justify-center gap-2 bg-white dark:bg-[#0f111a]">
                 <CheckCircle2 className="w-8 h-8 text-slate-300" />
-                <span>All caught up! No active leave alerts.</span>
+                <span>All caught up! No active notifications.</span>
               </div>
             ) : (
               <div className="divide-y divide-slate-100 dark:divide-white/5 bg-white dark:bg-[#0f111a]">
                 {notifications.map((n) => (
-                  <div 
-                    key={n.id} 
+                  <div
+                    key={n.id}
                     onClick={() => {
                       markNotificationAsRead(n.id);
                       setIsNotificationOpen(false);
+                      if (n.issueId) {
+                        setFocusedAssetId(null);
+                        setFocusedIssueId(n.issueId);
+                      }
                       setCurrentView(n.linkView);
                       setIsSidebarOpen(false);
                     }}
                     className={`p-4 text-left transition cursor-pointer flex gap-3 hover:bg-slate-50/80 dark:hover:bg-slate-900/40 ${!n.isRead ? "bg-indigo-50/35 dark:bg-indigo-950/10 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/20" : "bg-white dark:bg-[#0f111a]"}`}
                   >
                     <div className="mt-0.5">
-                      {n.type === "leave_pending" ? (
+                      {n.type === "asset_issue" ? (
+                        <div className="p-1.5 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 rounded-lg"><AlertTriangle className="w-4 h-4" /></div>
+                      ) : n.type === "leave_pending" ? (
                         <div className="p-1.5 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 rounded-lg animate-pulse">
                           <Clock className="w-4 h-4" />
                         </div>
@@ -1063,7 +1112,7 @@ export default function App() {
         </div>
         <div className="flex items-center gap-2">
           {renderNotificationBell()}
-          <button 
+          <button
             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
             className="p-2 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white focus:outline-none focus:bg-slate-100 dark:focus:bg-slate-800 rounded-xl transition cursor-pointer"
             aria-label="Toggle navigation menu"
@@ -1077,7 +1126,7 @@ export default function App() {
 
       {/* MOBILE BACKDROP OVERLAY */}
       {isSidebarOpen && (
-        <div 
+        <div
           onClick={() => setIsSidebarOpen(false)}
           className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 lg:hidden animate-fade-in"
         />
@@ -1099,7 +1148,7 @@ export default function App() {
               </p>
             </div>
             {/* Close button inside mobile drawer */}
-            <button 
+            <button
               onClick={() => setIsSidebarOpen(false)}
               aria-label="Close navigation menu"
               className="lg:hidden p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg cursor-pointer"
@@ -1123,7 +1172,7 @@ export default function App() {
                 </>
               )}
             </div>
-            
+
             {renderNotificationBell(true)}
           </div>
 
@@ -1138,8 +1187,8 @@ export default function App() {
               }}
               aria-current={currentView === "leave-requests" ? "page" : undefined}
               className={`cb-nav-link w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
-                currentView === "leave-requests" 
-                  ? "bg-slate-900 text-white dark:bg-indigo-600 dark:text-white shadow-xs font-bold" 
+                currentView === "leave-requests"
+                  ? "bg-slate-900 text-white dark:bg-indigo-600 dark:text-white shadow-xs font-bold"
                   : "text-slate-650 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5"
               }`}
             >
@@ -1162,8 +1211,8 @@ export default function App() {
               }}
               aria-current={currentView === "team-management" ? "page" : undefined}
               className={`cb-nav-link w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
-                currentView === "team-management" 
-                  ? "bg-slate-900 text-white dark:bg-indigo-600 dark:text-white shadow-xs font-bold" 
+                currentView === "team-management"
+                  ? "bg-slate-900 text-white dark:bg-indigo-600 dark:text-white shadow-xs font-bold"
                   : "text-slate-650 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5"
               }`}
             >
@@ -1179,16 +1228,18 @@ export default function App() {
               }}
               aria-current={currentView === "company-assets" ? "page" : undefined}
               className={`cb-nav-link w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
-                currentView === "company-assets" 
-                  ? "bg-slate-900 text-white dark:bg-indigo-600 dark:text-white shadow-xs font-bold" 
+                currentView === "company-assets"
+                  ? "bg-slate-900 text-white dark:bg-indigo-600 dark:text-white shadow-xs font-bold"
                   : "text-slate-650 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5"
               }`}
             >
               <div className="flex items-center gap-3">
                 <Laptop className="w-4.5 h-4.5" />
-                <span>{isAdmin ? "Company Assets" : "My Assets"}</span>
+                <span>{isAdmin ? "Company Assets" : "My Equipment"}</span>
               </div>
               {(() => {
+                const reportCount = issues.filter(i => i.status === "Reported").length;
+                if (isAdmin && reportCount) return <span className="bg-rose-600 text-white text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0">{reportCount} new</span>;
                 const alertCount = assets.filter((a) => {
                   const info = getRentalAlertInfo(a);
                   return (
@@ -1216,8 +1267,8 @@ export default function App() {
               }}
               aria-current={currentView === "settings" ? "page" : undefined}
               className={`cb-nav-link w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
-                currentView === "settings" 
-                  ? "bg-slate-900 text-white dark:bg-indigo-600 dark:text-white shadow-xs font-bold" 
+                currentView === "settings"
+                  ? "bg-slate-900 text-white dark:bg-indigo-600 dark:text-white shadow-xs font-bold"
                   : "text-slate-650 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5"
               }`}
             >
@@ -1285,7 +1336,7 @@ export default function App() {
       {/* RIGHT MAIN WINDOW */}
       <main id="cb-main" className="cb-main flex-1 flex flex-col min-w-0 lg:pt-0 pt-16">
         {currentView === "leave-requests" && (
-          <LeaveRequests 
+          <LeaveRequests
             user={user}
             teamMembers={teamMembers}
             isLive={isLive}
@@ -1303,6 +1354,14 @@ export default function App() {
             assets={assets}
             assignments={assetAssignments}
             assetLogs={assetLogs}
+            issues={issues}
+            loadingIssues={loadingIssues}
+            issueError={issueError}
+            onRetryIssues={() => setIssueRetry(n => n + 1)}
+            onCreateIssue={handleCreateIssue}
+            onUpdateIssue={handleUpdateIssue}
+            focusedIssueId={focusedIssueId}
+            onClearFocusedIssue={() => setFocusedIssueId(null)}
             teamMembers={teamMembers}
             assetError={assetError}
             onRetry={() => setAssetRetry(n => n + 1)}
@@ -1326,7 +1385,7 @@ export default function App() {
         )}
 
         {currentView === "team-management" && (
-          <TeamManagement 
+          <TeamManagement
             user={user}
             members={teamMembers}
             assets={assets}
@@ -1345,7 +1404,7 @@ export default function App() {
         )}
 
         {currentView === "settings" && (
-          <Settings 
+          <Settings
             user={user}
             admins={admins}
             isLive={isLive}
@@ -1381,11 +1440,11 @@ export default function App() {
               {toast.type === "error" && <AlertTriangle className="w-5 h-5 shrink-0 text-rose-100" />}
               {toast.type === "warning" && <AlertTriangle className="w-5 h-5 shrink-0 text-amber-100" />}
               {toast.type === "info" && <Briefcase className="w-5 h-5 shrink-0 text-indigo-100" />}
-              
+
               <div className="flex-1 text-xs font-semibold leading-relaxed">
                 {toast.message}
               </div>
-              
+
               <button
                 onClick={() => setToasts((prev) => prev.filter((t) => t.id !== toast.id))}
                 className="p-1 rounded-md hover:bg-white/10 text-white/80 hover:text-white transition cursor-pointer"

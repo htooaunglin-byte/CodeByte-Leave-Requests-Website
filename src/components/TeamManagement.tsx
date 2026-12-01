@@ -3,7 +3,7 @@ import {
   TeamMember,
   CompanyAsset,
   AssetAssignment,
-  AssetCondition,
+  AssetCondition, isAssetAssignable,
   getTeamMemberRank,
 } from "../types";
 import {
@@ -34,6 +34,8 @@ interface TeamManagementProps {
   members: TeamMember[];
   assets: CompanyAsset[];
   assignments: AssetAssignment[];
+  heldAssetIds?: string[];
+  issuesReady?: boolean;
   onAddMember: (member: Omit<TeamMember, "id" | "createdAt">) => Promise<any>;
   onUpdateMember: (id: string, updates: Partial<Omit<TeamMember, "id" | "createdAt">>) => Promise<any>;
   onDeleteMember: (id: string) => Promise<any>;
@@ -41,6 +43,7 @@ interface TeamManagementProps {
     assetId: string;
     employee: TeamMember;
     assignedDate: string;
+    expectedReturnDate?: string;
     conditionAtHandover: AssetCondition;
     accessoriesHandedOver: string[];
     assignmentNotes?: string;
@@ -128,6 +131,8 @@ export default function TeamManagement({
   members,
   assets,
   assignments,
+  heldAssetIds = [],
+  issuesReady = true,
   onAddMember,
   onUpdateMember,
   onDeleteMember,
@@ -141,7 +146,7 @@ export default function TeamManagement({
   const [search, setSearch] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const [highlightSeniority, setHighlightSeniority] = useState(true);
-  
+
   // Form states
   const [isEditing, setIsEditing] = useState(false);
   const [currentId, setCurrentId] = useState<string | null>(null);
@@ -210,8 +215,8 @@ export default function TeamManagement({
   };
 
   const availableAssets = useMemo(
-    () => assets.filter((a) => a.status === "Available"),
-    [assets]
+    () => issuesReady ? assets.filter(a => isAssetAssignable(a) && !heldAssetIds.includes(a.id)) : [],
+    [assets, heldAssetIds, issuesReady]
   );
 
   const selectedProfileMember = useMemo(
@@ -318,7 +323,7 @@ export default function TeamManagement({
     setError(null);
   };
 
-  const filteredMembers = members.filter(m => 
+  const filteredMembers = members.filter(m =>
     m.name.toLowerCase().includes(search.toLowerCase()) ||
     m.email.toLowerCase().includes(search.toLowerCase()) ||
     m.role.toLowerCase().includes(search.toLowerCase())
@@ -425,8 +430,8 @@ export default function TeamManagement({
             type="button"
             onClick={() => setHighlightSeniority(!highlightSeniority)}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer select-none ${
-              highlightSeniority 
-                ? "bg-amber-50 text-amber-900 border-amber-300 shadow-2xs hover:bg-amber-100/70 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-700/60 dark:hover:bg-amber-900/40" 
+              highlightSeniority
+                ? "bg-amber-50 text-amber-900 border-amber-300 shadow-2xs hover:bg-amber-100/70 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-700/60 dark:hover:bg-amber-900/40"
                 : "bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 dark:hover:bg-slate-700"
             }`}
             aria-pressed={highlightSeniority}
@@ -547,7 +552,7 @@ export default function TeamManagement({
                           </td>
                         </tr>
                       )}
-                      <tr role="row" 
+                      <tr role="row"
                         onClick={() => {
                           if (canViewAssets) {
                             setSelectedProfileMemberId(member.id);
@@ -558,8 +563,8 @@ export default function TeamManagement({
                         } ${
                           isDeactivated
                             ? "opacity-75 bg-slate-50/60 dark:bg-slate-900/40"
-                            : seniority 
-                            ? seniority.rowClass 
+                            : seniority
+                            ? seniority.rowClass
                             : "hover:bg-slate-50/50 dark:hover:bg-slate-800/40"
                         }`}
                       >
@@ -567,8 +572,8 @@ export default function TeamManagement({
                           <div className="flex items-center gap-2.5 min-h-8">
                             {/* Avatar icon */}
                             <div className={`w-8 h-8 rounded-full flex items-center justify-center uppercase tracking-wider text-xs shrink-0 ${
-                              seniority 
-                                ? seniority.avatar 
+                              seniority
+                                ? seniority.avatar
                                 : "bg-slate-150 dark:bg-slate-800 font-bold text-slate-700 dark:text-slate-300"
                             }`}>
                               {member.name.substring(0, 2)}
@@ -1051,14 +1056,14 @@ export default function TeamManagement({
       {isOpen && (
         <div className="cb-modal-overlay fixed inset-0 bg-slate-900/60 dark:bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in">
           <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 max-w-md w-full overflow-hidden flex flex-col">
-            
+
             {/* Modal Header */}
             <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/60">
               <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Users className="w-5 h-5 text-slate-500 dark:text-slate-400" />
                 {isEditing ? "Edit Team Member" : "Add Team Member"}
               </h2>
-              <button 
+              <button
                 onClick={handleClose}
                 className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-md transition"
               >
@@ -1187,7 +1192,7 @@ export default function TeamManagement({
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">They will immediately lose leave portal access.</p>
               </div>
             </div>
-            
+
             <div className="bg-slate-50 dark:bg-slate-800/80 border border-slate-150 dark:border-slate-700 p-3 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 break-all">
               <span className="text-slate-400 dark:text-slate-500 font-semibold block uppercase text-[10px] tracking-wider mb-1">Target Member</span>
               {deleteConfirmMember.name}
@@ -1265,10 +1270,11 @@ export default function TeamManagement({
         activeAssignment={
           returnModalAsset
             ? assignments.find(
-                (a) => a.assetId === returnModalAsset.id && a.status === "Active"
+                (a) => a.assetId === returnModalAsset.id && a.status === "Active" && (!returnModalAsset.activeAssignmentId || a.id === returnModalAsset.activeAssignmentId)
               ) || null
             : null
         }
+        needsInspection={!!returnModalAsset && heldAssetIds.includes(returnModalAsset.id)}
         onReturn={onReturnAsset}
       />
     </div>

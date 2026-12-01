@@ -111,6 +111,7 @@ export interface AssetAssignment {
 
   // Handover fields
   assignedDate: string; // YYYY-MM-DD
+  expectedReturnDate?: string; // optional, YYYY-MM-DD
   conditionAtHandover: AssetCondition;
   accessoriesHandedOver: string[];
   assignmentNotes?: string;
@@ -129,6 +130,46 @@ export interface AssetAssignment {
 
   createdAt?: any;
   updatedAt?: any;
+}
+
+export const assetIssueTypes = ["Screen / display", "Battery / power", "Charging problem", "Physical damage", "Performance / functionality", "Missing equipment", "Other"] as const;
+export const assetIssuePriorities = ["Minor", "Major", "Critical"] as const;
+export const assetIssueStatuses = ["Reported", "Under review", "In progress", "Resolved"] as const;
+export type AssetIssueType = typeof assetIssueTypes[number];
+export type AssetIssuePriority = typeof assetIssuePriorities[number];
+export type AssetIssueStatus = typeof assetIssueStatuses[number];
+export interface AssetIssueInput {
+  assetId: string;
+  affectedItem: string;
+  issueType: AssetIssueType;
+  priority: AssetIssuePriority;
+  description: string;
+}
+export interface AssetIssue extends AssetIssueInput {
+  id: string;
+  assetCode: string;
+  assetName: string;
+  reporterEmail: string;
+  status: AssetIssueStatus;
+  adminResponse: string;
+  createdAt: any;
+  updatedAt: any;
+  updatedByEmail: string;
+}
+
+// Never offer damaged or still-assigned equipment for a fresh handover.
+export function isAssetAssignable(asset: CompanyAsset): boolean {
+  return asset.status === "Available" && !asset.activeAssignmentId && asset.condition !== "Damaged";
+}
+
+export function accessoryOptions(category: string, accessories: string[] = []): string[] {
+  const result = [...accessories];
+  if (category.trim().toLowerCase() === "laptop") {
+    for (const item of ["Charger", "Laptop Bag"]) {
+      if (!result.some(a => a.trim().toLowerCase() === item.toLowerCase())) result.push(item);
+    }
+  }
+  return result;
 }
 
 export type AssetLogAction =

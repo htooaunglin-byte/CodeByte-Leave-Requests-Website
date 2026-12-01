@@ -1,6 +1,6 @@
 import { useState, useEffect, FormEvent } from "react";
 import {
-  assetLocations, towerLocation,
+  assetLocations, towerLocation, accessoryOptions, isAssetAssignable,
   CompanyAsset,
   AssetAssignment,
   AssetCategory,
@@ -27,7 +27,6 @@ import {
 } from "lucide-react";
 
 const CONDITIONS: AssetCondition[] = ["Good", "Fair", "Damaged"];
-const QUICK_ACCESSORIES = ["Charger", "Laptop Bag", "Mouse", "USB-C Hub", "Power Cable", "HDMI Cable"];
 
 function getTodayStr(): string {
   const now = new Date();
@@ -107,7 +106,7 @@ export function AssetFormModal({
     } else {
       setAssetCode("");
       setAssetName("");
-      setCategory("");
+      setCategory("Laptop");
       setBrandModel("");
       setSerialNumber("");
       setOwnershipType("Company-owned");
@@ -141,7 +140,7 @@ export function AssetFormModal({
   };
 
   const handleRemoveAccessory = (item: string) => {
-    setAccessories(accessories.filter((a) => a !== item));
+    setAccessories(accessories.filter((a) => a.toLowerCase() !== item.toLowerCase()));
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -202,7 +201,7 @@ export function AssetFormModal({
         serialNumber: serialNumber.trim(),
         ownershipType,
         accessories: finalAccessories,
-        status: editingAsset?.status === "Assigned" ? "Assigned" : status,
+        status: editingAsset?.status === "Assigned" ? "Assigned" : condition === "Damaged" && status === "Available" ? "Under Maintenance" : status,
         condition,
         location: towerLocation(location) ?? location.trim(),
         notes: notes.trim(),
@@ -270,7 +269,7 @@ export function AssetFormModal({
             </div>
             <div className="sm:col-span-2">
               <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">
-                Asset Name <span className="text-rose-500">*</span>
+                Equipment name / model <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
@@ -311,8 +310,101 @@ export function AssetFormModal({
               {location && !towerLocation(location) && <p className="mt-1 text-xs">Saved location: {location}</p>}
             </div>
           </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">
+                Condition
+              </label>
+              <select
+                value={condition}
+                onChange={(e) => setCondition(e.target.value as AssetCondition)}
+                className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-white bg-slate-50/50 dark:bg-slate-800/60 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 cursor-pointer"
+              >
+                {CONDITIONS.map((cond) => (
+                  <option key={cond} value={cond}>
+                    {cond}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+          {/* Included Accessories */}
+          <div className="space-y-2">
+            <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">
+              Included Accessories
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                placeholder="e.g. Charger"
+                value={accessoryInput}
+                onChange={(e) => setAccessoryInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleAddAccessory(accessoryInput);
+                  }
+                }}
+                className="flex-1 min-w-0 px-3.5 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 bg-slate-50/50 dark:bg-slate-800/60 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+              />
+              <button
+                type="button"
+                onClick={() => handleAddAccessory(accessoryInput)}
+                className="px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+              >
+                + Add Item
+              </button>
+            </div>
+
+            {/* Quick-add buttons */}
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              {effectiveCategory.toLowerCase() === "laptop" && <span className="text-[11px] text-slate-400 dark:text-slate-500 mr-1">Laptop bundle:</span>}
+              {(effectiveCategory.toLowerCase() === "laptop" ? ["Charger", "Laptop Bag"] : []).map((item) => {
+                const active = accessories.some((a) => a.toLowerCase() === item.toLowerCase());
+                return (
+                  <label key={item} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-sm cursor-pointer">
+                    <input type="checkbox" checked={active} onChange={() => active ? handleRemoveAccessory(item) : handleAddAccessory(item)} /> {item}
+                  </label>
+                );
+              })}
+            </div>
+
+            {accessories.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {accessories.map((acc) => (
+                  <span
+                    key={acc}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
+                  >
+                    {acc}
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveAccessory(acc)}
+                      className="text-slate-400 hover:text-rose-500 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Notes */}
+          <div>
+            <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">
+              Notes <span className="text-slate-400 font-normal">(Optional)</span>
+            </label>
+            <textarea
+              rows={2}
+              placeholder="Any configuration details, warranty notes, or physical remarks..."
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              className="w-full px-3.5 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 bg-slate-50/50 dark:bg-slate-800/60 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+            />
+          </div>
+
           <details className="rounded-xl border border-slate-200 dark:border-slate-700 p-4">
-            <summary className="cursor-pointer text-sm font-semibold">More details</summary>
+            <summary className="cursor-pointer text-sm font-semibold">Additional details (serial, ownership, status, rental)</summary>
             <div className="mt-4 space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -353,22 +445,6 @@ export function AssetFormModal({
               </select>
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">
-                Condition
-              </label>
-              <select
-                value={condition}
-                onChange={(e) => setCondition(e.target.value as AssetCondition)}
-                className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-white bg-slate-50/50 dark:bg-slate-800/60 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 cursor-pointer"
-              >
-                {CONDITIONS.map((cond) => (
-                  <option key={cond} value={cond}>
-                    {cond}
-                  </option>
-                ))}
-              </select>
-            </div>
 
             <div>
               <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">
@@ -491,91 +567,6 @@ export function AssetFormModal({
             </div>
           )}
 
-          {/* Included Accessories */}
-          <div className="space-y-2">
-            <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">
-              Included Accessories
-            </label>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                placeholder="e.g. Charger"
-                value={accessoryInput}
-                onChange={(e) => setAccessoryInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    handleAddAccessory(accessoryInput);
-                  }
-                }}
-                className="flex-1 px-3.5 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 bg-slate-50/50 dark:bg-slate-800/60 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-              />
-              <button
-                type="button"
-                onClick={() => handleAddAccessory(accessoryInput)}
-                className="px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap"
-              >
-                + Add Item
-              </button>
-            </div>
-
-            {/* Quick-add buttons */}
-            <div className="flex flex-wrap items-center gap-1.5 pt-1">
-              <span className="text-[11px] text-slate-400 dark:text-slate-500 mr-1">Quick add:</span>
-              {QUICK_ACCESSORIES.map((item) => {
-                const active = accessories.some((a) => a.toLowerCase() === item.toLowerCase());
-                return (
-                  <button
-                    key={item}
-                    type="button"
-                    onClick={() => (active ? handleRemoveAccessory(item) : handleAddAccessory(item))}
-                    className={`px-2.5 py-1 rounded-md text-xs font-medium border transition cursor-pointer ${
-                      active
-                        ? "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-700"
-                        : "bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
-                    }`}
-                  >
-                    {active ? `✓ ${item}` : `+ ${item}`}
-                  </button>
-                );
-              })}
-            </div>
-
-            {accessories.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {accessories.map((acc) => (
-                  <span
-                    key={acc}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
-                  >
-                    {acc}
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveAccessory(acc)}
-                      className="text-slate-400 hover:text-rose-500 cursor-pointer"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Notes */}
-          <div>
-            <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">
-              Notes <span className="text-slate-400 font-normal">(Optional)</span>
-            </label>
-            <textarea
-              rows={2}
-              placeholder="Any configuration details, warranty notes, or physical remarks..."
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className="w-full px-3.5 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 bg-slate-50/50 dark:bg-slate-800/60 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-            />
-          </div>
-
             </div>
           </details>
 
@@ -617,6 +608,7 @@ interface AssignAssetModalProps {
     assetId: string;
     employee: TeamMember;
     assignedDate: string;
+    expectedReturnDate?: string;
     conditionAtHandover: AssetCondition;
     accessoriesHandedOver: string[];
     assignmentNotes?: string;
@@ -635,6 +627,7 @@ export function AssignAssetModal({
   const [selectedAssetId, setSelectedAssetId] = useState("");
   const [selectedEmployeeId, setSelectedEmployeeId] = useState("");
   const [assignedDate, setAssignedDate] = useState(getTodayStr());
+  const [expectedReturnDate, setExpectedReturnDate] = useState("");
   const [conditionAtHandover, setConditionAtHandover] = useState<AssetCondition>("Good");
   const [accessoriesHandedOver, setAccessoriesHandedOver] = useState<string[]>([]);
   const [customAccessory, setCustomAccessory] = useState("");
@@ -658,6 +651,7 @@ export function AssignAssetModal({
     if (!isOpen) return;
     setError(null);
     setAssignedDate(getTodayStr());
+    setExpectedReturnDate("");
     setAssignmentNotes("");
     setCustomAccessory("");
 
@@ -675,7 +669,7 @@ export function AssignAssetModal({
     if (preselectedEmployee) {
       setSelectedEmployeeId(preselectedEmployee.id);
     } else {
-      setSelectedEmployeeId(activeMembers[0]?.id || "");
+      setSelectedEmployeeId("");
     }
   }, [isOpen, preselectedAsset, preselectedEmployee]);
 
@@ -711,7 +705,7 @@ export function AssignAssetModal({
     e.preventDefault();
     setError(null);
 
-    if (!targetAsset) {
+    if (!targetAsset || !isAssetAssignable(targetAsset)) {
       setError("Please select an available asset to assign.");
       return;
     }
@@ -725,6 +719,8 @@ export function AssignAssetModal({
       setError("Assignment date is required.");
       return;
     }
+    if (expectedReturnDate && expectedReturnDate < assignedDate) {setError("Expected return cannot be before assignment."); return;}
+    if (conditionAtHandover === "Damaged") {setError("Damaged equipment must be inspected before it is assigned."); return;}
 
     setSubmitting(true);
     try {
@@ -732,8 +728,9 @@ export function AssignAssetModal({
         assetId: targetAsset.id,
         employee,
         assignedDate,
+        expectedReturnDate: expectedReturnDate || undefined,
         conditionAtHandover,
-        accessoriesHandedOver,
+        accessoriesHandedOver: [...new Set([...accessoriesHandedOver, ...(customAccessory.trim() ? [customAccessory.trim()] : [])])],
         assignmentNotes: assignmentNotes.trim(),
       });
       onClose();
@@ -745,7 +742,7 @@ export function AssignAssetModal({
   };
 
   const allCandidateAccessories = Array.from(
-    new Set([...(targetAsset?.accessories || []), ...accessoriesHandedOver])
+    new Set([...accessoryOptions(targetAsset?.category || "", targetAsset?.accessories || []), ...accessoriesHandedOver])
   );
 
   return (
@@ -885,11 +882,13 @@ export function AssignAssetModal({
             </div>
           </div>
 
+          <label className="block text-sm font-semibold space-y-1.5"><span>Expected return date <span className="text-slate-400 font-normal">(optional)</span></span><input type="date" min={assignedDate} value={expectedReturnDate} onChange={e => setExpectedReturnDate(e.target.value)} className="w-full min-w-0 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm"/></label>
           {/* Accessories Handed Over */}
           <div className="space-y-2">
             <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">
-              Accessories Handed Over
+              Accessories included in this handover
             </label>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Check only the accessories actually provided with this equipment.</p>
             {allCandidateAccessories.length > 0 ? (
               <div className="grid grid-cols-2 gap-2">
                 {allCandidateAccessories.map((acc) => {
@@ -909,7 +908,7 @@ export function AssignAssetModal({
                         onChange={() => toggleAccessory(acc)}
                         className="rounded text-indigo-600 focus:ring-indigo-500"
                       />
-                      <span className="truncate">{acc}</span>
+                      <span className="min-w-0 break-words">{acc}</span>
                     </label>
                   );
                 })}
@@ -932,7 +931,7 @@ export function AssignAssetModal({
                     handleAddCustomAccessory();
                   }
                 }}
-                className="flex-1 px-3 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white bg-slate-50/50 dark:bg-slate-800/60"
+                className="flex-1 min-w-0 px-3 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white bg-slate-50/50 dark:bg-slate-800/60"
               />
               <button
                 type="button"
@@ -989,6 +988,7 @@ interface ReturnAssetModalProps {
   onClose: () => void;
   asset: CompanyAsset | null;
   activeAssignment?: AssetAssignment | null;
+  needsInspection?: boolean;
   onReturn: (params: {
     assetId: string;
     returnedDate: string;
@@ -1005,6 +1005,7 @@ export function ReturnAssetModal({
   onClose,
   asset,
   activeAssignment,
+  needsInspection = false,
   onReturn,
 }: ReturnAssetModalProps) {
   const [returnedDate, setReturnedDate] = useState(getTodayStr());
@@ -1016,10 +1017,7 @@ export function ReturnAssetModal({
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const expectedAccessories =
-    activeAssignment?.accessoriesHandedOver && activeAssignment.accessoriesHandedOver.length > 0
-      ? activeAssignment.accessoriesHandedOver
-      : asset?.accessories || [];
+  const expectedAccessories = activeAssignment?.accessoriesHandedOver ?? asset?.accessories ?? [];
 
   useEffect(() => {
     if (!isOpen || !asset) return;
@@ -1029,8 +1027,8 @@ export function ReturnAssetModal({
     setAccessoriesReturned([...expectedAccessories]);
     setMissingOrDamagedItems("");
     setReturnNotes("");
-    setPostReturnStatus("Available");
-  }, [isOpen, asset, activeAssignment]);
+    setPostReturnStatus(needsInspection || asset.condition === "Damaged" ? "Under Maintenance" : "Available");
+  }, [isOpen, asset, activeAssignment, needsInspection]);
 
   if (!isOpen || !asset) return null;
 
@@ -1052,10 +1050,8 @@ export function ReturnAssetModal({
       return;
     }
 
-    let finalMissing = missingOrDamagedItems.trim();
-    if (unreturnedItems.length > 0 && !finalMissing) {
-      finalMissing = `Missing accessories: ${unreturnedItems.join(", ")}`;
-    }
+    if (postReturnStatus === "Available" && (needsInspection || conditionAtReturn === "Damaged")) {setError("Send equipment with damage or an unresolved major/critical issue to maintenance."); return;}
+    const finalMissing = [unreturnedItems.length ? `Missing accessories: ${unreturnedItems.join(", ")}` : "", missingOrDamagedItems.trim()].filter(Boolean).join("; ");
 
     setSubmitting(true);
     try {
@@ -1167,6 +1163,7 @@ export function ReturnAssetModal({
           </div>
 
           {/* Accessories Returned Checklist */}
+          {!activeAssignment && <p className="text-xs text-amber-800 dark:text-amber-300">No active handover record found. Verify the registered accessories before recording this return.</p>}
           {expectedAccessories.length > 0 && (
             <div className="space-y-2">
               <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">
@@ -1190,7 +1187,7 @@ export function ReturnAssetModal({
                         onChange={() => toggleReturnedAccessory(acc)}
                         className="rounded text-emerald-600 focus:ring-emerald-500"
                       />
-                      <span className="truncate">{acc}</span>
+                      <span className="min-w-0 break-words">{acc}</span>
                     </label>
                   );
                 })}
@@ -1219,12 +1216,14 @@ export function ReturnAssetModal({
 
           {/* Post-Return Asset Status */}
           <div className="space-y-1.5">
+            {needsInspection && <p role="status" className="text-xs font-semibold text-amber-800 dark:text-amber-300">A major or critical issue remains open. Return to maintenance until inspected.</p>}
             <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">
               Next Asset Status <span className="text-rose-500">*</span>
             </label>
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
+                disabled={needsInspection || conditionAtReturn === "Damaged"}
                 onClick={() => setPostReturnStatus("Available")}
                 className={`p-3 rounded-xl border text-left transition cursor-pointer ${
                   postReturnStatus === "Available"

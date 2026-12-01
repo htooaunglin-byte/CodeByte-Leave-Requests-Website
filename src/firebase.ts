@@ -15,6 +15,7 @@ import {
   getDoc,
   serverTimestamp,
   getDocs,
+  getDocsFromServer,
   runTransaction,
   writeBatch,
   enableIndexedDbPersistence
@@ -30,7 +31,7 @@ import {
   CompanyAsset,
   AssetAssignment,
   AssetActivityLog,
-  AssetCondition
+  AssetCondition, isAssetAssignable
 } from "./types";
 
 const firebaseConfig = {
@@ -423,6 +424,16 @@ const ASSETS_COLL = "assets";
 const ASSET_ASSIGNMENTS_COLL = "asset_assignments";
 const ASSET_LOGS_COLL = "asset_logs";
 
+// Check the server, not stale cached issue data, before reissuing equipment.
+// This is a client-side operational guard; Firestore rules separately enforce admin-only asset writes.
+async function ensureNoMajorIssue(assetId: string) {
+  if (!db) throw new Error("Database unavailable");
+  const snap = await getDocsFromServer(query(collection(db, "asset_issues"), where("assetId", "==", assetId)));
+  if (snap.docs.some(d => d.data().status !== "Resolved" && ["Major", "Critical"].includes(d.data().priority))) {
+    throw new Error("This equipment has an unresolved major or critical issue. Resolve the report after inspection, or return the equipment to maintenance.");
+  }
+}
+
 export function subscribeCategories(next: (names: string[]) => void, error: (err: Error) => void) {
   if (!db) { error(new Error("Database unavailable")); return () => {}; }
   return onSnapshot(doc(db, "asset_settings", "categories"), snap => {
@@ -684,6 +695,7 @@ export const assetService = {
       assetId: string;
       employee: TeamMember;
       assignedDate: string;
+      expectedReturnDate?: string;
       conditionAtHandover: AssetCondition;
       accessoriesHandedOver: string[];
       assignmentNotes?: string;
@@ -695,6 +707,10 @@ export const assetService = {
     if (!isAuthorized) {
       throw new Error("Permission denied: Only authorized administrators can assign company assets.");
     }
+    if (params.conditionAtHandover === "Damaged") throw new Error("Damaged equipment cannot be assigned.");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(params.assignedDate) || (params.expectedReturnDate && (!/^\d{4}-\d{2}-\d{2}$/.test(params.expectedReturnDate) || params.expectedReturnDate < params.assignedDate))) throw new Error("Check assignment and expected return dates.");
+    if (params.employee.status === "Deactivated") throw new Error("Cannot assign equipment to a deactivated employee.");
+    await ensureNoMajorIssue(params.assetId);
     const assetRef = doc(db, ASSETS_COLL, params.assetId);
     const assignmentRef = doc(collection(db, ASSET_ASSIGNMENTS_COLL));
     const logRef = doc(collection(db, ASSET_LOGS_COLL));
@@ -707,7 +723,7 @@ export const assetService = {
         }
         const asset = assetSnap.data() as CompanyAsset;
 
-        if (asset.status !== "Available" || asset.activeAssignmentId) {
+        if (assetSnap.data().deletedAt || !isAssetAssignable(asset)) {
           throw new Error(
             `Conflict detected: Asset "${asset.assetCode}" is currently "${asset.status}"${
               asset.assignedEmployeeName ? ` (assigned to ${asset.assignedEmployeeName})` : ""
@@ -728,6 +744,7 @@ export const assetService = {
           employeeDeactivated: params.employee.status === "Deactivated",
           status: "Active",
           assignedDate: params.assignedDate,
+          expectedReturnDate: params.expectedReturnDate || undefined,
           conditionAtHandover: params.conditionAtHandover,
           accessoriesHandedOver: params.accessoriesHandedOver,
           assignmentNotes: params.assignmentNotes || "",
@@ -791,8 +808,14 @@ export const assetService = {
     if (!isAuthorized) {
       throw new Error("Permission denied: Only authorized administrators can process asset returns.");
     }
+    if (params.postReturnStatus === "Available") {
+      if (params.conditionAtReturn === "Damaged") throw new Error("Damaged equipment must be returned to maintenance.");
+      await ensureNoMajorIssue(params.assetId);
+    }
     const assetRef = doc(db, ASSETS_COLL, params.assetId);
     const logRef = doc(collection(db, ASSET_LOGS_COLL));
+    const history = await getDocsFromServer(query(collection(db, ASSET_ASSIGNMENTS_COLL), where("assetId", "==", params.assetId)));
+    const legacyActiveIds = history.docs.filter(d => d.data().status === "Active").map(d => d.id);
 
     try {
       await runTransaction(db, async (transaction) => {
@@ -809,10 +832,17 @@ export const assetService = {
         const prevEmployeeName = asset.assignedEmployeeName || "Employee";
         const prevEmployeeEmail = asset.assignedEmployeeEmail || "";
 
-        if (asset.activeAssignmentId) {
-          const assignmentRef = doc(db, ASSET_ASSIGNMENTS_COLL, asset.activeAssignmentId);
+        let handedOver = asset.accessories || [];
+        if (!asset.activeAssignmentId && legacyActiveIds.length > 1) throw new Error("Multiple active handover records exist for this asset. Review its assignment history before returning it.");
+        const assignmentId = asset.activeAssignmentId || legacyActiveIds[0];
+        if (assignmentId) {
+          const assignmentRef = doc(db, ASSET_ASSIGNMENTS_COLL, assignmentId);
           const assignmentSnap = await transaction.get(assignmentRef);
-          if (assignmentSnap.exists()) {
+          if (!assignmentSnap.exists() || assignmentSnap.data().assetId !== params.assetId || assignmentSnap.data().status !== "Active" || (asset.assignedEmployeeEmail && assignmentSnap.data().employeeEmail !== asset.assignedEmployeeEmail)) {
+            throw new Error("The active handover record does not match the current assignment. Review history before returning this asset.");
+          }
+          {
+            handedOver = assignmentSnap.data().accessoriesHandedOver ?? handedOver;
             transaction.update(assignmentRef, sanitizeForFirestore({
               status: "Returned",
               returnedDate: params.returnedDate,
@@ -828,7 +858,16 @@ export const assetService = {
           }
         }
 
+        // Remove accessories that were handed over but not returned. Preserve accessories
+        // that stayed in inventory and record any newly returned accessory.
+        const key = (value: string) => value.trim().toLowerCase();
+        const handedKeys = new Set(handedOver.map(key));
+        const accessoryMap = new Map<string, string>();
+        for (const item of [...(asset.accessories || []).filter(item => !handedKeys.has(key(item))), ...params.accessoriesReturned]) {
+          if (key(item)) accessoryMap.set(key(item), item.trim());
+        }
         transaction.update(assetRef, {
+          accessories: [...accessoryMap.values()],
           status: params.postReturnStatus,
           condition: params.conditionAtReturn,
           activeAssignmentId: null,
@@ -852,7 +891,7 @@ export const assetService = {
           assetCode: asset.assetCode,
           assetName: asset.assetName,
           action: "RETURNED",
-          summary: `Returned from ${prevEmployeeName} on ${params.returnedDate}. Condition: ${params.conditionAtReturn}. Next status: ${params.postReturnStatus}${issueNote}.`,
+          summary: `Returned from ${prevEmployeeName} on ${params.returnedDate}. Condition: ${params.conditionAtReturn}. Next status: ${params.postReturnStatus}. Accessories returned: ${params.accessoriesReturned.join(", ") || "none"}${issueNote}.`,
           actorEmail: actor.email.toLowerCase().trim(),
           actorName: actor.name,
           targetEmployeeName: prevEmployeeName,

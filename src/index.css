@@ -482,3 +482,21 @@ html.dark .cb-login { background: radial-gradient(ellipse at 50% 0%, #1d2240, #0
 /* Long asset IDs and employee names in warning banners must also wrap. */
 .cb-equipment-alert, .cb-equipment-alert div { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .cb-equipment-alert button { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+
+/* Equipment 2.0: genuinely narrow layouts, compact inventory and accessible touch targets. */
+.cb-equipment-card, .cb-equipment-card :is(h3,p,span,dd,dt,button,div) { min-width: 0; overflow-wrap: anywhere; }
+.cb-equipment-card :is(button, svg) { flex-shrink: 0; }
+.cb-equipment-label { font-size: .75rem; color: var(--cb-muted); font-weight: 500; margin-bottom: .15rem; }
+.cb-equipment-button { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 42px; border: 1px solid var(--cb-border); border-radius: .6rem; padding: .5rem .75rem; background: var(--cb-surface); font-size: .875rem; font-weight: 600; white-space: normal; overflow-wrap: anywhere; }
+.cb-equipment-button:disabled { opacity: .5; cursor: not-allowed; }
+.cb-equipment-button svg { flex-shrink: 0; }
+.cb-equipment-button:hover:not(:disabled) { background: var(--cb-surface-hover, var(--cb-surface)); border-color: #818cf8; }
+.cb-equipment-select { display: block; width: 100%; min-width: 0; padding: .65rem .75rem; border: 1px solid var(--cb-border); border-radius: .6rem; background: var(--cb-surface); font-size: .875rem; font-weight: 400; }
+.cb-equipment-empty { border: 1px solid var(--cb-border); border-radius: .8rem; background: var(--cb-surface); padding: 1.5rem; text-align: center; }
+.cb-equipment-nav button { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 639px) {
+  .cb-equipment-card button { min-height: 44px; }
+  .cb-equipment-nav { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .cb-equipment-card dl > div { min-width: 0; }
+  .cb-modal-overlay :is(input, select, textarea) { min-width: 0; max-width: 100%; }
+}
