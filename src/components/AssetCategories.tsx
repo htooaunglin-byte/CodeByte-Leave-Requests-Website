@@ -18,7 +18,7 @@ export default function AssetCategories({names, close}: {names: string[]; close:
     finally { setBusy(false); }
   }
   return <dialog ref={dialog} aria-labelledby="categories-title" onCancel={e => {e.preventDefault(); if (!busy) close();}}
-    className="m-auto max-h-[85dvh] w-[min(94vw,28rem)] overflow-auto rounded-xl bg-white p-5 text-slate-900 shadow-xl backdrop:bg-black/50 dark:bg-slate-900 dark:text-white">
+    className="m-auto max-h-[85dvh] w-[min(94vw,28rem)] overflow-auto rounded-xl bg-white p-4 sm:p-5 text-slate-900 shadow-xl backdrop:bg-black/50 dark:bg-slate-900 dark:text-white">
     <h2 id="categories-title" className="text-lg font-bold">Asset categories</h2>
     <form className="my-4 flex gap-2" onSubmit={e => {e.preventDefault(); if (name.trim()) void save(name, false);}}>
       <input aria-label="New category name" placeholder="New category name" maxLength={64} value={name} onChange={e => setName(e.target.value)}

@@ -140,14 +140,14 @@ export default function Settings({
   };
 
   return (
-    <div className="p-4 sm:p-6 md:p-8 space-y-6 sm:space-y-8 flex-1 max-w-5xl mx-auto animate-fade-in text-slate-950 dark:text-slate-100">
+    <div className="cb-page min-w-0 w-full p-4 sm:p-6 xl:p-8 space-y-5 sm:space-y-6 flex-1 max-w-7xl mx-auto animate-fade-in text-slate-950 dark:text-slate-100">
       {/* Header section */}
       <div>
         <h1 className="text-2xl md:text-3xl font-black text-slate-950 dark:text-white tracking-tight flex items-center gap-2.5">
           <SettingsIcon className="w-7 h-7 text-slate-950 dark:text-white" />
           {isAdmin ? "System Settings" : "Preferences"}
         </h1>
-        <p className="text-sm text-slate-950 dark:text-slate-300 mt-2 font-bold">
+        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
           {isAdmin 
             ? "Configure administrative privileges and review active authorization credentials." 
             : "Manage your personal theme settings and application display preferences."}
@@ -155,10 +155,10 @@ export default function Settings({
       </div>
 
       {/* Grid/Flex Layout: Admin Assignment & Theme Preference */}
-      <div className={isAdmin ? "grid grid-cols-1 lg:grid-cols-3 gap-8" : "max-w-2xl"}>
+      <div className={isAdmin ? "grid grid-cols-1 xl:grid-cols-3 gap-4 sm:gap-6" : "max-w-2xl"}>
         
         {/* Left/Middle Column: Administrators Management list */}
-        <div className={isAdmin ? "lg:col-span-2 space-y-6" : "space-y-6"}>
+        <div className={isAdmin ? "xl:col-span-2 min-w-0 space-y-6" : "space-y-6"}>
           {isAdmin && (
             <>
               <div className="bg-white dark:bg-[#171a26] rounded-2xl border border-slate-200/60 dark:border-white/5 shadow-xs overflow-hidden">
@@ -301,7 +301,7 @@ export default function Settings({
               Select your preferred display appearance. 'Auto' will automatically match your system's light or dark mode settings.
             </p>
 
-            <div className="grid grid-cols-3 gap-3.5 pt-2">
+            <div className="grid grid-cols-1 min-[480px]:grid-cols-3 gap-2 sm:gap-3.5 pt-2">
               {[
                 { id: "auto", label: "Auto (System)", desc: "Match device theme", icon: Monitor },
                 { id: "light", label: "Light Mode", desc: "Clean & high contrast", icon: Sun },
@@ -314,7 +314,8 @@ export default function Settings({
                     key={themeOpt.id}
                     type="button"
                     onClick={() => onThemeModeChange?.(themeOpt.id as "auto" | "light" | "dark")}
-                    className={`flex flex-col items-center justify-center p-4 rounded-xl border transition cursor-pointer text-center space-y-2 ${
+                    aria-pressed={isSelected}
+                    className={`flex flex-col items-center justify-center p-3 sm:p-4 rounded-xl border transition cursor-pointer text-center space-y-2 ${
                       isSelected
                         ? "border-indigo-600 bg-indigo-50/25 dark:border-indigo-500 dark:bg-indigo-950/20 text-indigo-750 dark:text-indigo-200 ring-2 ring-indigo-500/20"
                         : "border-slate-200 bg-slate-50/30 hover:bg-slate-50 dark:border-white/5 dark:bg-[#12141f] dark:hover:bg-[#1e2233] text-slate-700 dark:text-slate-350"
@@ -382,7 +383,7 @@ export default function Settings({
 
       {/* Safe Revocation Confirmation Dialog Modal */}
       {deleteConfirmAdmin && (
-        <div className="fixed inset-0 bg-slate-900/60 dark:bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
+        <div className="cb-modal-overlay fixed inset-0 bg-slate-900/60 dark:bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
           <div className="bg-white dark:bg-[#171a26] rounded-2xl shadow-xl border border-slate-100 dark:border-white/5 max-w-md w-full overflow-hidden">
             {/* Modal Header */}
             <div className="px-5 py-4 border-b border-slate-150/60 dark:border-white/5 flex items-center justify-between bg-slate-50 dark:bg-[#12141f]">

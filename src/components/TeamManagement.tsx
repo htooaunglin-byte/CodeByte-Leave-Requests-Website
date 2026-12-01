@@ -348,13 +348,13 @@ export default function TeamManagement({
   }, [members, assets, isAdmin]);
 
   return (
-    <div className="p-4 sm:p-6 md:p-8 space-y-6 sm:space-y-8 flex-1 max-w-7xl mx-auto w-full">
+    <div className="cb-page cb-team-page min-w-0 p-4 sm:p-6 xl:p-8 space-y-5 sm:space-y-6 flex-1 max-w-7xl mx-auto w-full">
       {/* Header section */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">Team Management</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Maintain the whitelisted team roster and view or manage each employee&apos;s assigned company assets.
+            {isAdmin ? "Manage employees and their assigned equipment." : "Find your colleagues and view your own assigned equipment."}
           </p>
         </div>
         {isAdmin ? (
@@ -364,7 +364,7 @@ export default function TeamManagement({
               setMemberStatus("Active");
               setIsOpen(true);
             }}
-            className="inline-flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold shadow-sm transition cursor-pointer"
+            className="cb-primary shrink-0 inline-flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold shadow-sm transition cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             Add Member
@@ -372,14 +372,14 @@ export default function TeamManagement({
         ) : (
           <div className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 rounded-xl text-xs font-bold shadow-2xs">
             <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-            <span>Read-Only Roster (Click your own profile to view your assigned assets)</span>
+            <span>Team directory · You can view your own equipment</span>
           </div>
         )}
       </div>
 
       {/* Warning Banner if any Deactivated Employee is still holding Company Assets */}
       {deactivatedMembersWithAssets.length > 0 && (
-        <div className="bg-rose-50/90 dark:bg-rose-950/30 border border-rose-300/80 dark:border-rose-800/60 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="cb-equipment-alert bg-rose-50/90 dark:bg-rose-950/30 border border-rose-300/80 dark:border-rose-800/60 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-3">
             <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
             <div className="text-xs text-rose-950 dark:text-rose-200 space-y-1">
@@ -408,11 +408,12 @@ export default function TeamManagement({
 
       {/* Dynamic Search & Filters block */}
       <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200/60 dark:border-slate-800 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="relative flex-1 max-w-md">
+        <div className="relative flex-1 min-w-0 w-full md:max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
           <input
             type="text"
-            placeholder="Search team members by name, email, or role..."
+            aria-label="Search team members"
+            placeholder="Search name, email, or role…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-9 pr-4 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-400 dark:focus:ring-indigo-500 focus:bg-white dark:focus:bg-slate-800 transition"
@@ -428,6 +429,7 @@ export default function TeamManagement({
                 ? "bg-amber-50 text-amber-900 border-amber-300 shadow-2xs hover:bg-amber-100/70 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-700/60 dark:hover:bg-amber-900/40" 
                 : "bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 dark:hover:bg-slate-700"
             }`}
+            aria-pressed={highlightSeniority}
             title="Toggle executive hierarchy visual highlighting (shadings, top borders, and rank tags)"
           >
             <Award className={`w-3.5 h-3.5 ${highlightSeniority ? "text-amber-600 dark:text-amber-400" : "text-slate-400 dark:text-slate-500"}`} />
@@ -443,27 +445,81 @@ export default function TeamManagement({
         </div>
       </div>
 
-      {/* Main Members Grid/Table */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/60 dark:border-slate-800 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                <th className="py-4 px-6">Name</th>
-                <th className="py-4 px-6">Email Address</th>
-                <th className="py-4 px-6">Role</th>
-                <th className="py-4 px-6">Assigned Assets</th>
-                <th className="py-4 px-6 text-right">Actions</th>
+      {/* Real cards on mobile and smaller laptops; no table sizing on narrow screens. */}
+      <section className="cb-team-mobile" aria-label="Team members">
+        {sortedMembers.length === 0 ? (
+          <div className="cb-team-empty rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 text-center text-sm text-slate-500 dark:text-slate-400">
+            No matching team members found.
+            {search && <button type="button" className="block mx-auto mt-2 text-indigo-600 dark:text-indigo-400 font-semibold" onClick={() => setSearch("")}>Clear search</button>}
+          </div>
+        ) : sortedMembers.map(member => {
+          const seniority = highlightSeniority ? getSeniorityStyle(getTeamMemberRank(member)) : null;
+          const canViewAssets = canViewMemberAssets(member);
+          const activeAssets = canViewAssets ? getMemberActiveAssets(member) : [];
+          const isDeactivated = member.status === "Deactivated";
+          const isSelf = !!currentUserEmail && member.email.toLowerCase().trim() === currentUserEmail;
+          return (
+            <article key={member.id} className={`cb-member-card rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm ${seniority && !isDeactivated ? seniority.rowClass : ""}`}>
+              <div className="flex items-start gap-3 min-w-0">
+                <div aria-hidden="true" className={`w-10 h-10 rounded-full flex items-center justify-center text-sm uppercase shrink-0 ${seniority?.avatar || "bg-slate-100 dark:bg-slate-800 font-bold text-slate-700 dark:text-slate-300"}`}>
+                  {member.name.substring(0, 2)}
+                </div>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <h2 className="text-base font-bold leading-snug text-slate-900 dark:text-white">{member.name}{isSelf && <span className="ml-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400">(You)</span>}</h2>
+                  <p className="text-sm text-slate-600 dark:text-slate-300">{member.role}</p>
+                  <div className="flex flex-wrap gap-1.5 pt-0.5 text-[11px]">
+                    <span className={`rounded-md px-2 py-0.5 font-semibold ${isDeactivated ? "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300" : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"}`}>{isDeactivated ? "Deactivated" : "Active"}</span>
+                    {seniority && <span className={`rounded-md px-2 py-0.5 font-semibold border ${seniority.badge}`}>{seniority.rankLabel}</span>}
+                  </div>
+                </div>
+              </div>
+              <p className="mt-3 text-xs text-slate-500 dark:text-slate-400 cb-member-email">{member.email.endsWith("@noemail.local") ? "No email specified" : member.email}</p>
+              {canViewAssets && (
+                <div className="mt-3 border-t border-slate-200/70 dark:border-slate-700 pt-3 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    <Laptop className="w-4 h-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
+                    {activeAssets.length === 0 ? "No assigned equipment" : `${activeAssets.length} assigned asset${activeAssets.length === 1 ? "" : "s"}`}
+                    {isDeactivated && activeAssets.length > 0 && <span className="text-rose-600 dark:text-rose-400">Return follow-up</span>}
+                  </div>
+                  {activeAssets.length > 0 && <div className="flex flex-wrap gap-1.5">
+                    {activeAssets.map(asset => <button key={asset.id} type="button" title={`Open ${asset.assetName}`} onClick={() => onNavigateToAsset ? onNavigateToAsset(asset.id) : setSelectedProfileMemberId(member.id)} className="cb-asset-link rounded-md bg-slate-100 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 text-left">{asset.assetCode}</button>)}
+                  </div>}
+                </div>
+              )}
+              {(canViewAssets || isAdmin) && <div className="cb-member-actions mt-3">
+                {canViewAssets && <button type="button" onClick={() => setSelectedProfileMemberId(member.id)} className="cb-primary cb-member-profile rounded-lg px-3 py-2 text-sm font-semibold flex items-center justify-center gap-1.5"><Laptop className="w-4 h-4 shrink-0" /> View assets <ChevronRight className="w-3.5 h-3.5 shrink-0" /></button>}
+                {isAdmin && <>
+                  <button type="button" aria-label={`Edit ${member.name}`} onClick={() => handleEdit(member)} className="rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5"><Edit2 className="w-4 h-4 shrink-0" /> Edit</button>
+                  <button type="button" aria-label={`Remove ${member.name}`} onClick={() => handleDeleteClick(member.id, member.name)} className="rounded-lg border border-rose-200 dark:border-rose-900 px-3 py-2 text-xs font-semibold text-rose-600 dark:text-rose-400 flex items-center justify-center gap-1.5"><Trash2 className="w-4 h-4 shrink-0" /> Remove</button>
+                </>}
+              </div>}
+            </article>
+          );
+        })}
+      </section>
+
+      {/* Desktop roster */}
+      <div className="cb-team-desktop bg-white dark:bg-slate-900 rounded-xl border border-slate-200/60 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div className="min-w-0">
+          <table role="table" className="cb-team-table w-full text-left border-collapse">
+            <colgroup><col style={{width: "24%"}} /><col style={{width: "22%"}} /><col style={{width: "18%"}} /><col style={{width: "18%"}} /><col style={{width: "18%"}} /></colgroup>
+            <thead role="rowgroup">
+              <tr role="row" className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                <th role="columnheader" scope="col" className="py-4 px-6">Name</th>
+                <th role="columnheader" scope="col" className="py-4 px-6">Email Address</th>
+                <th role="columnheader" scope="col" className="py-4 px-6">Role</th>
+                <th role="columnheader" scope="col" className="py-4 px-6">Assigned Assets</th>
+                <th role="columnheader" scope="col" className="py-4 px-6 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
+            <tbody role="rowgroup" className="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
               {sortedMembers.length === 0 ? (
-                <motion.tr
+                <motion.tr role="row"
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.3, ease: "easeOut" }}
                 >
-                  <td colSpan={5} className="py-8 text-center text-slate-400 dark:text-slate-500 italic">
+                  <td role="cell" colSpan={5} className="py-8 text-center text-slate-400 dark:text-slate-500 italic">
                     No matching team members found.
                   </td>
                 </motion.tr>
@@ -480,8 +536,8 @@ export default function TeamManagement({
                   return (
                     <Fragment key={member.id}>
                       {isTransitionToStandard && (
-                        <tr className="bg-slate-100/70 dark:bg-slate-800/60 border-t-2 border-b border-slate-200/80 dark:border-slate-700/80">
-                          <td colSpan={5} className="py-2.5 px-6">
+                        <tr role="row" className="bg-slate-100/70 dark:bg-slate-800/60 border-t-2 border-b border-slate-200/80 dark:border-slate-700/80">
+                          <td role="cell" colSpan={5} className="py-2.5 px-6">
                             <div className="flex items-center gap-2">
                               <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                                 General Team Roster
@@ -491,7 +547,7 @@ export default function TeamManagement({
                           </td>
                         </tr>
                       )}
-                      <tr 
+                      <tr role="row" 
                         onClick={() => {
                           if (canViewAssets) {
                             setSelectedProfileMemberId(member.id);
@@ -507,7 +563,7 @@ export default function TeamManagement({
                             : "hover:bg-slate-50/50 dark:hover:bg-slate-800/40"
                         }`}
                       >
-                        <td className="py-4 px-6 font-semibold text-slate-900 dark:text-white align-top">
+                        <td role="cell" data-label="Name" className="py-4 px-6 font-semibold text-slate-900 dark:text-white align-top">
                           <div className="flex items-center gap-2.5 min-h-8">
                             {/* Avatar icon */}
                             <div className={`w-8 h-8 rounded-full flex items-center justify-center uppercase tracking-wider text-xs shrink-0 ${
@@ -533,7 +589,7 @@ export default function TeamManagement({
                             </div>
                           </div>
                         </td>
-                        <td className="py-4 px-6 text-slate-600 dark:text-slate-400 font-mono text-xs align-top">
+                        <td role="cell" data-label="Email address" className="py-4 px-6 text-slate-600 dark:text-slate-400 font-mono text-xs align-top">
                           <div className="min-h-8 flex items-center">
                             {member.email.endsWith("@noemail.local") ? (
                               <span className="text-slate-400 dark:text-slate-500 italic font-sans">No Email Specified</span>
@@ -542,12 +598,12 @@ export default function TeamManagement({
                             )}
                           </div>
                         </td>
-                        <td className="py-4 px-6 text-slate-600 dark:text-slate-300 font-medium align-top">
+                        <td role="cell" data-label="Role" className="py-4 px-6 text-slate-600 dark:text-slate-300 font-medium align-top">
                           <div className="min-h-8 flex items-center">
                             {member.role}
                           </div>
                         </td>
-                        <td className="py-4 px-6 align-top">
+                        <td role="cell" data-label="Assigned assets" className="py-4 px-6 align-top">
                           <div className="min-h-8 flex items-center">
                             {!canViewAssets ? (
                               <span className="text-xs text-slate-400 dark:text-slate-500">—</span>
@@ -592,8 +648,8 @@ export default function TeamManagement({
                             )}
                           </div>
                         </td>
-                        <td
-                          className="py-4 px-6 text-right align-top whitespace-nowrap"
+                        <td role="cell"
+                          data-label="Actions" className="py-4 px-6 text-right align-top whitespace-nowrap"
                           onClick={(e) => e.stopPropagation()}
                         >
                           <div className="flex items-center justify-end gap-1.5 min-h-8">
@@ -649,7 +705,7 @@ export default function TeamManagement({
             onClick={() => setSelectedProfileMemberId(null)}
             aria-hidden="true"
           />
-          <div className="relative z-10 w-full max-w-xl bg-white dark:bg-slate-900 h-full shadow-2xl border-l border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden">
+          <div className="cb-drawer cb-team-drawer relative z-10 w-full max-w-xl bg-white dark:bg-slate-900 h-full shadow-2xl border-l border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden">
             {/* Profile Header */}
             <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/60 flex items-start justify-between gap-4 shrink-0">
               <div className="flex items-center gap-3.5 min-w-0">
@@ -685,7 +741,8 @@ export default function TeamManagement({
               <button
                 type="button"
                 onClick={() => setSelectedProfileMemberId(null)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-lg cursor-pointer"
+                aria-label="Close employee profile"
+                className="shrink-0 p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-lg cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -731,7 +788,7 @@ export default function TeamManagement({
             )}
 
             {/* Profile Body: Assigned Assets & Equipment History */}
-            <div className="p-6 overflow-y-auto space-y-6 flex-1">
+            <div className="cb-team-drawer-body p-4 sm:p-6 overflow-y-auto space-y-6 flex-1 min-w-0 min-h-0">
               {(() => {
                 const activeAssets = getMemberActiveAssets(selectedProfileMember);
                 const memberHistory = getMemberAssignments(selectedProfileMember);
@@ -801,8 +858,8 @@ export default function TeamManagement({
                                 key={asset.id}
                                 className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800/50 shadow-2xs space-y-3"
                               >
-                                <div className="flex items-start justify-between gap-3">
-                                  <div>
+                                <div className="cb-team-asset-heading flex items-start justify-between gap-3">
+                                  <div className="min-w-0">
                                     <div className="flex items-center gap-2 text-xs">
                                       <button
                                         type="button"
@@ -846,7 +903,7 @@ export default function TeamManagement({
                                     </button>
                                   </div>
 
-                                  <div className="flex items-center gap-1.5 shrink-0">
+                                  <div className="cb-team-asset-actions flex flex-wrap items-center gap-1.5">
                                     {onNavigateToAsset && (
                                       <button
                                         type="button"
@@ -931,8 +988,8 @@ export default function TeamManagement({
                                 key={item.id}
                                 className="p-3.5 rounded-xl border border-slate-200/70 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 text-xs space-y-1.5"
                               >
-                                <div className="flex items-center justify-between gap-2">
-                                  <div>
+                                <div className="cb-team-asset-heading flex items-center justify-between gap-2">
+                                  <div className="min-w-0">
                                     {existingAsset && onNavigateToAsset ? (
                                       <button
                                         type="button"
@@ -992,7 +1049,7 @@ export default function TeamManagement({
 
       {/* Add / Edit Member Modal Dialog */}
       {isOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 dark:bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in">
+        <div className="cb-modal-overlay fixed inset-0 bg-slate-900/60 dark:bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in">
           <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 max-w-md w-full overflow-hidden flex flex-col">
             
             {/* Modal Header */}
@@ -1010,7 +1067,7 @@ export default function TeamManagement({
             </div>
 
             {/* Modal Form Content */}
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
+            <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto min-h-0">
               {error && (
                 <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 p-3.5 rounded-xl text-rose-900 dark:text-rose-300 text-xs flex gap-2">
                   <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
@@ -1096,7 +1153,7 @@ export default function TeamManagement({
               )}
 
               {/* Actions */}
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+              <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={handleClose}
@@ -1119,7 +1176,7 @@ export default function TeamManagement({
 
       {/* CUSTOM CONFIRM REMOVE MEMBER DIALOG */}
       {deleteConfirmMember && (
-        <div className="fixed inset-0 bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
+        <div className="cb-modal-overlay fixed inset-0 bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
           <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 max-w-md w-full overflow-hidden p-6 space-y-4">
             <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400">
               <div className="w-10 h-10 rounded-full bg-rose-50 dark:bg-rose-950/50 flex items-center justify-center shrink-0">

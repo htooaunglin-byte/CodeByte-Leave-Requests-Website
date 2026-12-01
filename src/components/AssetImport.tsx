@@ -39,7 +39,7 @@ export default function AssetImport({ assets, categories, save, close }: {
     catch (e) { setError((e as Error).message || "Import failed. Try again."); setBusy(false); }
   }
   return <dialog ref={dialog} aria-labelledby="import-title" onCancel={e => {e.preventDefault(); if (!busy) close();}}
-    className="m-auto w-[min(94vw,52rem)] max-h-[90dvh] overflow-auto rounded-xl border border-slate-300 bg-white p-5 text-slate-900 shadow-xl backdrop:bg-black/50 dark:bg-slate-900 dark:text-white">
+    className="m-auto w-[min(94vw,52rem)] max-h-[90dvh] overflow-auto rounded-xl border border-slate-300 bg-white p-3 sm:p-5 text-slate-900 shadow-xl backdrop:bg-black/50 dark:bg-slate-900 dark:text-white">
     <h2 id="import-title" className="text-xl font-bold">Import company assets</h2>
     <p className="mt-2 text-sm">Choose a CSV with an Asset code and Name for each new asset (up to {importLimit}). Blank category, ownership, status and condition default to {categories.includes("Other") ? "Other" : categories[0]}, Company-owned, Available and Good.</p>
     <button className="my-3 text-sm font-semibold underline" onClick={() => downloadInventory([])}>Download CSV template</button>
@@ -58,7 +58,7 @@ export default function AssetImport({ assets, categories, save, close }: {
         <tbody>{preview.rows.map(({row,payload,errors}) => <tr key={row} className="border-t align-top"><td className="p-2">{row}</td><td className="p-2">{payload.assetCode}</td><td className="p-2">{payload.assetName}<small className="block">{payload.category} · {payload.ownershipType}</small></td><td className="p-2">{payload.status}</td><td className="p-2">{errors.join(" ") || "Ready"}</td></tr>)}</tbody>
       </table></div>
     </>}
-    <div className="mt-4 flex justify-end gap-2">
+    <div className="mt-4 flex flex-wrap justify-end gap-2">
       <button disabled={busy} className="rounded-lg border px-3 py-2" onClick={close}>Cancel</button>
       <button disabled={busy || !ready || !!invalid} onClick={confirm} className="rounded-lg bg-indigo-700 px-3 py-2 font-semibold text-white disabled:opacity-40">{busy ? "Importing…" : `Import ${ready || ""} asset${ready === 1 ? "" : "s"}`}</button>
     </div>

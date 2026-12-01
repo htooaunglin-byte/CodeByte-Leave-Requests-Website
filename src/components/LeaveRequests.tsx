@@ -1378,23 +1378,17 @@ export default function LeaveRequests({
     return new Date(year, month, 1).getDay();
   };
 
-  const handlePrevMonth = () => {
-    if (calMonth === 0) {
-      setCalMonth(11);
-      setCalYear(prev => prev - 1);
-    } else {
-      setCalMonth(prev => prev - 1);
-    }
+  const changeCalendarMonth = (offset: number) => {
+    const nextMonth = new Date(calYear, calMonth + offset, 1);
+    const year = nextMonth.getFullYear();
+    const month = nextMonth.getMonth();
+    setCalYear(year);
+    setCalMonth(month);
+    setSelectedCalDate(`${year}-${String(month + 1).padStart(2, "0")}-01`);
+    setHoveredCalDate(null);
   };
-
-  const handleNextMonth = () => {
-    if (calMonth === 11) {
-      setCalMonth(0);
-      setCalYear(prev => prev + 1);
-    } else {
-      setCalMonth(prev => prev + 1);
-    }
-  };
+  const handlePrevMonth = () => changeCalendarMonth(-1);
+  const handleNextMonth = () => changeCalendarMonth(1);
 
   const daysInMonth = getDaysInMonth(calYear, calMonth);
   const firstDayIndex = getFirstDayOfMonth(calYear, calMonth);
@@ -1437,11 +1431,11 @@ export default function LeaveRequests({
   const leavesOnSelectedDate = getApprovedLeavesForDate(selectedCalDate);
 
   return (
-    <div className="p-4 sm:p-6 md:p-8 space-y-6 sm:space-y-8 flex-1 max-w-7xl mx-auto w-full">
+    <div className="cb-page min-w-0 p-4 sm:p-6 xl:p-8 space-y-5 sm:space-y-6 flex-1 max-w-7xl mx-auto w-full">
       {/* Header section */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2.5">
+          <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight flex flex-wrap items-center gap-2.5">
             <CalendarIcon className="w-7 h-7 text-slate-900" />
             Leave Requests Portal
             <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-extrabold uppercase tracking-wider border ${
@@ -1456,7 +1450,7 @@ export default function LeaveRequests({
             Request time-off, monitor scheduled leaves on the team calendar, and check historical logs.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="cb-page-actions flex flex-wrap items-center gap-2.5">
           <button
             onClick={() => setIsPolicyModalOpen(true)}
             className="inline-flex items-center justify-center gap-1.5 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/80 px-3.5 py-2.5 rounded-xl text-sm font-bold shadow-2xs transition shrink-0 cursor-pointer"
@@ -1510,7 +1504,7 @@ export default function LeaveRequests({
                 }, 100);
               }
             }}
-            className="inline-flex items-center justify-center gap-2 bg-slate-900 text-white hover:bg-slate-800 px-4 py-2.5 rounded-xl text-sm font-semibold shadow-sm transition shrink-0 cursor-pointer"
+            className="cb-primary inline-flex items-center justify-center gap-2 bg-slate-900 text-white hover:bg-slate-800 px-4 py-2.5 rounded-xl text-sm font-semibold shadow-sm transition shrink-0 cursor-pointer"
           >
             {formOpen ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
             {formOpen ? "Close Form" : "Request Leave"}
@@ -2730,7 +2724,7 @@ export default function LeaveRequests({
             animate={{ opacity: 1, height: "auto" }}
             className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200/80 dark:border-slate-700 space-y-3"
           >
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
                 Team Annual Balances Breakdown ({selectedLeaveYear === "all" ? "All Years" : selectedLeaveYear})
               </h3>
@@ -2740,18 +2734,18 @@ export default function LeaveRequests({
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-700 text-slate-400 font-bold">
-                    <th className="py-2 px-2">Team Member</th>
-                    <th className="py-2 px-2 text-center">Annual (Max 10)</th>
-                    <th className="py-2 px-2 text-center">Casual (Max 6)</th>
-                    <th className="py-2 px-2 text-center">Medical (Max 24)</th>
-                    <th className="py-2 px-2 text-center">Total Used</th>
-                    <th className="py-2 px-2 text-center">Reset Cycle</th>
+              <table role="table" className="cb-responsive-table w-full text-left text-xs">
+                <thead role="rowgroup">
+                  <tr role="row" className="border-b border-slate-200 dark:border-slate-700 text-slate-400 font-bold">
+                    <th role="columnheader" scope="col" className="py-2 px-2">Team Member</th>
+                    <th role="columnheader" scope="col" className="py-2 px-2 text-center">Annual (Max 10)</th>
+                    <th role="columnheader" scope="col" className="py-2 px-2 text-center">Casual (Max 6)</th>
+                    <th role="columnheader" scope="col" className="py-2 px-2 text-center">Medical (Max 24)</th>
+                    <th role="columnheader" scope="col" className="py-2 px-2 text-center">Total Used</th>
+                    <th role="columnheader" scope="col" className="py-2 px-2 text-center">Reset Cycle</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200/60 dark:divide-slate-700/60">
+                <tbody role="rowgroup" className="divide-y divide-slate-200/60 dark:divide-slate-700/60">
                   {teamMembers.map(m => {
                     const memberEmail = m.email.toLowerCase().trim();
                     const memberApproved = requests.filter(req => {
@@ -2780,8 +2774,8 @@ export default function LeaveRequests({
                     const totUsed = annUsed + casUsed + medUsed;
 
                     return (
-                      <tr key={m.email} className="hover:bg-white/50 dark:hover:bg-slate-700/40 transition">
-                        <td className="py-2.5 px-2">
+                      <tr role="row" key={m.email} className="hover:bg-white/50 dark:hover:bg-slate-700/40 transition">
+                        <td role="cell" data-label="Team member" className="py-2.5 px-2">
                           <div className="flex items-center gap-2">
                             {renderAvatar(m.email, "w-6 h-6 text-[9px] font-extrabold")}
                             <div>
@@ -2790,28 +2784,28 @@ export default function LeaveRequests({
                             </div>
                           </div>
                         </td>
-                        <td className="py-2.5 px-2 text-center font-mono font-bold">
+                        <td role="cell" data-label="Annual (max 10)" className="py-2.5 px-2 text-center font-mono font-bold">
                           <span className="text-slate-700 dark:text-slate-300">{annUsed} / 10.0</span>
                           <span className={`block text-[10px] font-semibold ${10 - annUsed <= 2 ? "text-rose-600" : "text-emerald-600"}`}>
                             ({Math.max(0, 10 - annUsed)} left)
                           </span>
                         </td>
-                        <td className="py-2.5 px-2 text-center font-mono font-bold">
+                        <td role="cell" data-label="Casual (max 6)" className="py-2.5 px-2 text-center font-mono font-bold">
                           <span className="text-slate-700 dark:text-slate-300">{casUsed} / 6.0</span>
                           <span className={`block text-[10px] font-semibold ${casUsed >= 6 ? "text-rose-600 font-extrabold" : "text-amber-600"}`}>
                             ({casUsed >= 6 ? "Limit reached" : `${Math.max(0, 6 - casUsed)} left`})
                           </span>
                         </td>
-                        <td className="py-2.5 px-2 text-center font-mono font-bold">
+                        <td role="cell" data-label="Medical (max 24)" className="py-2.5 px-2 text-center font-mono font-bold">
                           <span className="text-slate-700 dark:text-slate-300">{medUsed} / 24.0</span>
                           <span className="block text-[10px] text-teal-600 font-semibold">
                             ({Math.max(0, 24 - medUsed)} left)
                           </span>
                         </td>
-                        <td className="py-2.5 px-2 text-center font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                        <td role="cell" data-label="Total used" className="py-2.5 px-2 text-center font-mono font-bold text-indigo-600 dark:text-indigo-400">
                           {totUsed} days
                         </td>
-                        <td className="py-2.5 px-2 text-center text-[10px]">
+                        <td role="cell" data-label="Reset cycle" className="py-2.5 px-2 text-center text-[10px]">
                           <span className="text-slate-500 font-mono">Resets Jan 1</span>
                         </td>
                       </tr>
@@ -2936,14 +2930,14 @@ export default function LeaveRequests({
       </div>
 
       {/* Section 1: Team Scheduled Leaves Calendar Visualization */}
-      <div id="team-leave-calendar" className="bg-white rounded-2xl border border-slate-200/60 shadow-xs p-6 space-y-6">
+      <div id="team-leave-calendar" className="cb-calendar bg-white rounded-2xl border border-slate-200/60 shadow-xs p-6 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-100 relative">
           <div>
             <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
               <CalendarIcon className="w-5 h-5 text-indigo-600" />
               Team Leave Calendar
             </h2>
-            <p className="text-xs text-slate-500">Monitor scheduled employee time-offs and Burmese gazetted public holidays month-by-month.</p>
+            <p className="text-xs text-slate-500">Select a date to see approved leaves and Myanmar public holidays.</p>
           </div>
           
           <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
@@ -2984,7 +2978,7 @@ export default function LeaveRequests({
 
           {/* Popover list for Burmese Holidays in current month */}
           {showHolidaysModal && (
-            <div className="absolute top-full right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-4 z-50 animate-fade-in space-y-3">
+            <div className="absolute top-full right-0 mt-2 w-80 max-w-full sm:w-96 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-4 z-50 animate-fade-in space-y-3">
               <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
                 <div className="flex items-center gap-2">
                   <span className="text-base">🇲🇲</span>
@@ -3074,9 +3068,18 @@ export default function LeaveRequests({
                 <div
                   key={idx}
                   onClick={() => setSelectedCalDate(cell.dateStr)}
+                  tabIndex={0}
+                  aria-label={`${formatDateForDisplay(cell.dateStr)}: ${approvedOnDay.length} on approved leave${burmeseHoliday ? `, ${burmeseHoliday.nameEn}` : ""}${isSelected ? ", selected" : ""}`}
+                  onKeyDown={(event) => {
+                    if (event.target !== event.currentTarget) return;
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      setSelectedCalDate(cell.dateStr);
+                    }
+                  }}
                   onMouseEnter={() => setHoveredCalDate(cell.dateStr)}
                   onMouseLeave={() => setHoveredCalDate(null)}
-                  className={`min-h-[75px] sm:min-h-[90px] p-1.5 flex flex-col justify-between border rounded-xl transition cursor-pointer text-left relative ${
+                  className={`cb-calendar-day min-w-0 min-h-[48px] sm:min-h-[90px] p-1 sm:p-1.5 flex flex-col justify-between border rounded-xl transition cursor-pointer text-left relative ${
                     cell.isCurrentMonth
                       ? burmeseHoliday 
                         ? "bg-amber-50/30 dark:bg-amber-950/20 border-amber-200/80 dark:border-amber-800/50 hover:border-amber-400 dark:hover:border-amber-600"
@@ -3092,7 +3095,7 @@ export default function LeaveRequests({
                       : ""
                   }`}
                 >
-                  <div className="flex justify-between items-center gap-1">
+                  <div className="cb-calendar-day-top flex justify-between items-center gap-1">
                     <span className={`text-xs font-bold ${
                       isToday 
                         ? "bg-indigo-600 text-white w-5 h-5 rounded-full flex items-center justify-center text-[10px] shadow-xs" 
@@ -3148,7 +3151,7 @@ export default function LeaveRequests({
 
                   {/* Rich hover details for team leaves and holidays */}
                   {hoveredCalDate === cell.dateStr && (approvedOnDay.length > 0 || burmeseHoliday) && (
-                    <div className={`absolute bottom-[105%] ${tooltipAlignClass} mb-2 w-64 sm:w-72 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl z-50 p-3 pointer-events-none text-xs text-slate-800 dark:text-slate-200 animate-fade-in divide-y divide-slate-100 dark:divide-slate-800 space-y-2`}>
+                    <div className={`cb-calendar-tooltip absolute bottom-[105%] ${tooltipAlignClass} mb-2 w-64 sm:w-72 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl z-50 p-3 pointer-events-none text-xs text-slate-800 dark:text-slate-200 animate-fade-in divide-y divide-slate-100 dark:divide-slate-800 space-y-2`}>
                       {burmeseHoliday && (
                         <div className="p-2.5 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/80 rounded-xl text-amber-950 dark:text-amber-200 space-y-0.5">
                           <div className="font-extrabold flex items-center gap-1.5 text-xs text-amber-950 dark:text-amber-200">
@@ -3233,6 +3236,25 @@ export default function LeaveRequests({
             })}
           </div>
         </div>
+        <section className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-3 sm:p-4 space-y-3" aria-label="Selected date details">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">{formatDateForDisplay(selectedCalDate)}</h3>
+            <span className="text-xs text-slate-500 dark:text-slate-400">{leavesOnSelectedDate.length} on approved leave · Select any date</span>
+          </div>
+          {getBurmeseHoliday(selectedCalDate) && <p className="text-sm font-semibold text-amber-700 dark:text-amber-300">Public holiday: {getBurmeseHoliday(selectedCalDate)?.nameEn} · {getBurmeseHoliday(selectedCalDate)?.nameMm}</p>}
+          {leavesOnSelectedDate.length === 0 ? <p className="text-sm text-slate-500 dark:text-slate-400">No approved leaves for this date.</p> : (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {leavesOnSelectedDate.map(req => {
+                const styles = getLeaveTypeStyles(req.leaveType);
+                return <div key={req.id} className="min-w-0 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-3 flex flex-wrap items-center gap-2">
+                  {renderAvatar(req.requestorEmail, "w-7 h-7 text-[9px] font-bold shrink-0")}
+                  <span className="font-semibold text-sm min-w-0 break-words flex-1">{req.requestorName}</span>
+                  <span className={`text-xs px-2 py-1 rounded-md border font-semibold ${styles.bg} ${styles.text} ${styles.border}`}>{req.leaveType}{req.dayType === "AM" || req.dayType === "PM" ? ` (${req.dayType})` : ""}</span>
+                </div>;
+              })}
+            </div>
+          )}
+        </section>
       </div>
 
       {/* Admin Panel: Employee Leave Statistics (Admin-only Insights) */}
@@ -3306,16 +3328,16 @@ export default function LeaveRequests({
 
           <div className="overflow-hidden rounded-xl border border-slate-200/60">
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                    <th className="py-3 px-4">Member</th>
-                    <th className="py-3 px-4 text-center">Number of Days (Scheduled)</th>
-                    <th className="py-3 px-4">Leave Types</th>
-                    <th className="py-3 px-4">Reasons for Leaving</th>
+              <table role="table" className="cb-responsive-table w-full text-left border-collapse">
+                <thead role="rowgroup">
+                  <tr role="row" className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                    <th role="columnheader" scope="col" className="py-3 px-4">Member</th>
+                    <th role="columnheader" scope="col" className="py-3 px-4 text-center">Number of Days (Scheduled)</th>
+                    <th role="columnheader" scope="col" className="py-3 px-4">Leave Types</th>
+                    <th role="columnheader" scope="col" className="py-3 px-4">Reasons for Leaving</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-xs bg-white">
+                <tbody role="rowgroup" className="divide-y divide-slate-100 text-xs bg-white">
                   {(() => {
                     const filteredMembers = teamMembers
                       .filter(m => {
@@ -3333,8 +3355,8 @@ export default function LeaveRequests({
 
                     if (filteredMembers.length === 0) {
                       return (
-                        <tr>
-                          <td colSpan={4} className="py-6 text-center text-slate-400 italic">
+                        <tr role="row">
+                          <td role="cell" colSpan={4} className="py-6 text-center text-slate-400 italic">
                             No matching team members found.
                           </td>
                         </tr>
@@ -3410,8 +3432,8 @@ export default function LeaveRequests({
                       }, 0);
 
                       return (
-                        <tr key={member.id} className="hover:bg-slate-50/40 transition">
-                          <td className="py-3 px-4">
+                        <tr role="row" key={member.id} className="hover:bg-slate-50/40 transition">
+                          <td role="cell" data-label="Member" className="py-3 px-4">
                             <div className="flex items-center gap-2.5">
                               {renderAvatar(member.email, "w-7 h-7 text-[9px] font-bold")}
                               <div>
@@ -3420,12 +3442,12 @@ export default function LeaveRequests({
                               </div>
                             </div>
                           </td>
-                          <td className="py-3 px-4 text-center">
+                          <td role="cell" data-label="Scheduled days" className="py-3 px-4 text-center">
                             <span className="font-extrabold text-xs text-indigo-700 bg-indigo-50 border border-indigo-150/50 px-2.5 py-1 rounded-lg">
                               {totalRequestsWeight} {totalRequestsWeight === 1 ? "day" : "days"}
                             </span>
                           </td>
-                          <td className="py-3 px-4">
+                          <td role="cell" data-label="Leave types" className="py-3 px-4">
                             {activeLeaveTypes.length > 0 ? (
                               <div className="flex flex-wrap gap-1">
                                 {activeLeaveTypes.map(item => {
@@ -3445,7 +3467,7 @@ export default function LeaveRequests({
                               <span className="text-[10px] text-slate-400 italic">None</span>
                             )}
                           </td>
-                          <td className="py-3 px-4">
+                          <td role="cell" data-label="Reasons for leaving" className="py-3 px-4">
                             {reasons.length > 0 ? (
                               <ul className="list-disc pl-4 space-y-1 text-slate-600 max-w-md">
                                 {reasons.map((r, idx) => (
@@ -3688,40 +3710,40 @@ export default function LeaveRequests({
             return (
               <div className="overflow-hidden rounded-xl border border-slate-200/60 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse bg-white dark:bg-slate-900">
-                    <thead>
-                      <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                        <th className="py-4 px-6 bg-slate-50 dark:bg-slate-800/80">
+                  <table role="table" className="cb-responsive-table w-full text-left border-collapse bg-white dark:bg-slate-900">
+                    <thead role="rowgroup">
+                      <tr role="row" className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                        <th role="columnheader" scope="col" className="py-4 px-6 bg-slate-50 dark:bg-slate-800/80">
                           {activeHistoryTab === "my-history" ? "Leave Type" : "Employee"}
                         </th>
-                        {activeHistoryTab !== "my-history" && <th className="py-4 px-6 bg-slate-50 dark:bg-slate-800/80">Leave Type</th>}
-                        <th className="py-4 px-6 bg-slate-50 dark:bg-slate-800/80">Duration</th>
-                        <th className="py-4 px-6 bg-slate-50 dark:bg-slate-800/80 text-center">Working Days</th>
-                        <th className="py-4 px-6 bg-slate-50 dark:bg-slate-800/80">Reason / Notes</th>
-                        {isAdmin && <th className="py-4 px-6 bg-slate-50 dark:bg-slate-800/80 text-right">Actions</th>}
+                        {activeHistoryTab !== "my-history" && <th role="columnheader" scope="col" className="py-4 px-6 bg-slate-50 dark:bg-slate-800/80">Leave Type</th>}
+                        <th role="columnheader" scope="col" className="py-4 px-6 bg-slate-50 dark:bg-slate-800/80">Duration</th>
+                        <th role="columnheader" scope="col" className="py-4 px-6 bg-slate-50 dark:bg-slate-800/80 text-center">Working Days</th>
+                        <th role="columnheader" scope="col" className="py-4 px-6 bg-slate-50 dark:bg-slate-800/80">Reason / Notes</th>
+                        {isAdmin && <th role="columnheader" scope="col" className="py-4 px-6 bg-slate-50 dark:bg-slate-800/80 text-right">Actions</th>}
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm bg-white dark:bg-slate-900">
+                    <tbody role="rowgroup" className="divide-y divide-slate-100 dark:divide-slate-800 text-sm bg-white dark:bg-slate-900">
                       {paginatedRequests.length === 0 ? (
-                        <motion.tr
+                        <motion.tr role="row"
                           initial={{ opacity: 0, y: 8 }}
                           animate={{ opacity: 1, y: 0 }}
                           transition={{ duration: 0.3 }}
                         >
-                          <td colSpan={(activeHistoryTab === "my-history" ? 4 : 5) + (isAdmin ? 1 : 0)} className="py-8 text-center text-slate-400 dark:text-slate-500 italic bg-white dark:bg-slate-900">
+                          <td role="cell" colSpan={(activeHistoryTab === "my-history" ? 4 : 5) + (isAdmin ? 1 : 0)} className="py-8 text-center text-slate-400 dark:text-slate-500 italic bg-white dark:bg-slate-900">
                             No matching leave requests found in this view.
                           </td>
                         </motion.tr>
                       ) : (
                         paginatedRequests.map((req, idx) => (
-                          <motion.tr
+                          <motion.tr role="row"
                             key={req.id}
                             initial={{ opacity: 0, x: -16 }}
                             animate={{ opacity: 1, x: 0 }}
                             transition={{ duration: 0.25, delay: idx * 0.04 }}
                             className="hover:bg-slate-50/60 dark:hover:bg-slate-800/50 transition bg-white dark:bg-slate-900"
                           >
-                            <td className="py-4 px-6 font-semibold text-slate-850 dark:text-slate-200 bg-white dark:bg-slate-900">
+                            <td role="cell" data-label={activeHistoryTab === "my-history" ? "Leave type" : "Employee"} className="py-4 px-6 font-semibold text-slate-850 dark:text-slate-200 bg-white dark:bg-slate-900">
                               {activeHistoryTab === "my-history" ? (
                                 <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold border ${getLeaveTypeStyles(req.leaveType).bg} ${getLeaveTypeStyles(req.leaveType).text} ${getLeaveTypeStyles(req.leaveType).border}`}>
                                   {req.leaveType}
@@ -3737,13 +3759,13 @@ export default function LeaveRequests({
                               )}
                             </td>
                             {activeHistoryTab !== "my-history" && (
-                              <td className="py-4 px-6 font-semibold bg-white dark:bg-slate-900">
+                              <td role="cell" data-label="Leave type" className="py-4 px-6 font-semibold bg-white dark:bg-slate-900">
                                 <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold border ${getLeaveTypeStyles(req.leaveType).bg} ${getLeaveTypeStyles(req.leaveType).text} ${getLeaveTypeStyles(req.leaveType).border}`}>
                                   {req.leaveType}
                                 </span>
                               </td>
                             )}
-                            <td className="py-4 px-6 text-slate-650 dark:text-slate-300 font-medium bg-white dark:bg-slate-900">
+                            <td role="cell" data-label="Duration" className="py-4 px-6 text-slate-650 dark:text-slate-300 font-medium bg-white dark:bg-slate-900">
                               <div className="flex flex-col gap-1">
                                 <div>{formatDateForDisplay(req.startDate)} to {formatDateForDisplay(req.endDate)}</div>
                                 {req.dayType && req.dayType !== "Full Day" && (
@@ -3753,7 +3775,7 @@ export default function LeaveRequests({
                                 )}
                               </div>
                             </td>
-                            <td className="py-4 px-6 text-center bg-white dark:bg-slate-900">
+                            <td role="cell" data-label="Working days" className="py-4 px-6 text-center bg-white dark:bg-slate-900">
                               {(() => {
                                 const rawDays = getDaysDifference(req.startDate, req.endDate);
                                 const weight = rawDays * (req.dayType === "AM" || req.dayType === "PM" ? 0.5 : 1.0);
@@ -3764,7 +3786,7 @@ export default function LeaveRequests({
                                 );
                               })()}
                             </td>
-                            <td className="py-4 px-6 text-slate-500 dark:text-slate-400 max-w-xs bg-white dark:bg-slate-900">
+                            <td role="cell" data-label="Reason / notes" className="py-4 px-6 text-slate-500 dark:text-slate-400 max-w-xs bg-white dark:bg-slate-900">
                               <div className="truncate" title={req.reason}>{req.reason}</div>
                               {req.attachments && req.attachments.length > 0 && (
                                 <div className="flex flex-wrap gap-1.5 mt-1.5">
@@ -3787,7 +3809,7 @@ export default function LeaveRequests({
                               )}
                             </td>
                             {isAdmin && (
-                              <td className="py-4 px-6 text-right bg-white dark:bg-slate-900">
+                              <td role="cell" data-label="Actions" className="py-4 px-6 text-right bg-white dark:bg-slate-900">
                                 <button
                                   onClick={() => handleOpenEditModal(req)}
                                   className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 hover:text-indigo-900 border border-indigo-200/80 hover:border-indigo-300 dark:bg-indigo-950/70 dark:hover:bg-indigo-600 dark:text-indigo-300 dark:hover:text-white dark:border-indigo-800/80 dark:hover:border-indigo-500 rounded-lg text-xs font-bold transition-all cursor-pointer shadow-2xs hover:shadow-xs"
@@ -3870,12 +3892,12 @@ export default function LeaveRequests({
 
       {/* ADMIN EDIT LEAVE FORM MODAL */}
       {editingRequest && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-900/60 backdrop-blur-xs animate-fade-in overflow-y-auto">
+        <div className="cb-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-900/60 backdrop-blur-xs animate-fade-in overflow-y-auto">
           <motion.div
             initial={{ opacity: 0, scale: 0.95, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 10 }}
-            className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 max-w-lg w-full overflow-hidden flex flex-col max-h-[90vh] my-auto"
+            className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 max-w-lg w-full overflow-hidden flex flex-col max-h-[90dvh] my-auto"
           >
             <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-800/50 shrink-0">
               <div className="flex items-center gap-2.5">

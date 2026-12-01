@@ -36,12 +36,12 @@ export const LeavePolicyModal: React.FC<LeavePolicyModalProps> = ({ isOpen, onCl
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-900/65 backdrop-blur-xs animate-fade-in">
+      <div className="cb-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-900/65 backdrop-blur-xs animate-fade-in">
         <motion.div
           initial={{ opacity: 0, scale: 0.96, y: 12 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.96, y: 12 }}
-          className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 max-w-4xl w-full flex flex-col max-h-[92vh] overflow-hidden my-auto"
+          className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 max-w-4xl w-full flex flex-col max-h-[92dvh] overflow-hidden my-auto"
         >
           {/* Header Banner */}
           <div className="p-4 sm:p-6 border-b border-slate-200 dark:border-slate-800 bg-slate-900 text-white flex items-center justify-between shrink-0">
@@ -50,7 +50,7 @@ export const LeavePolicyModal: React.FC<LeavePolicyModalProps> = ({ isOpen, onCl
                 <BookOpen className="w-6 h-6" />
               </div>
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-white">
                     CodeByte Leave Policy & Guidelines
                   </h2>

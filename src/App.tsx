@@ -196,6 +196,16 @@ export default function App() {
     }
   });
 
+  useEffect(() => {
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (isNotificationOpen) setIsNotificationOpen(false);
+      else if (isSidebarOpen) setIsSidebarOpen(false);
+    };
+    window.addEventListener("keydown", onEscape);
+    return () => window.removeEventListener("keydown", onEscape);
+  }, [isNotificationOpen, isSidebarOpen]);
+
   // Admin Emails
   const ADMIN_EMAILS = [
     "htooaung.lin@code-byte.io",
@@ -809,6 +819,8 @@ export default function App() {
           }}
           className="relative p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition focus:outline-none cursor-pointer"
           title="Notifications & Absence Radar"
+          aria-label={`Notifications (${unreadCount} unread)`}
+          aria-expanded={isNotificationOpen && isNotificationFromSidebar === isSidebar}
         >
           <Bell className="w-5 h-5 text-slate-600 dark:text-slate-400" />
           {unreadCount > 0 && (
@@ -832,15 +844,15 @@ export default function App() {
       <>
         {/* Click outside backdrop */}
         <div 
-          className="fixed inset-0 z-50 cursor-default" 
+          className="fixed inset-0 z-[60] cursor-default" 
           onClick={() => setIsNotificationOpen(false)} 
         />
         
         {/* Notification Dropdown Panel */}
         <div className={`
-          fixed z-50 bg-white dark:bg-[#0f111a] border border-slate-200/80 dark:border-white/10 rounded-2xl shadow-xl overflow-hidden animate-fade-in max-h-[480px] flex flex-col
+          cb-notification-panel fixed z-[61] bg-white dark:bg-[#0f111a] border border-slate-200/80 dark:border-white/10 rounded-2xl shadow-xl overflow-hidden animate-fade-in max-h-[480px] flex flex-col
           ${isNotificationFromSidebar 
-            ? "left-4 md:left-[272px] top-20 md:top-[120px] w-[calc(100vw-32px)] sm:w-96" 
+            ? "left-4 lg:left-[272px] top-20 lg:top-[120px] w-[calc(100vw-32px)] sm:w-96" 
             : "right-4 top-16 w-[calc(100vw-32px)] sm:w-96"
           }
         `}>
@@ -1037,16 +1049,16 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] dark:bg-[#0a0b10] flex text-slate-900 dark:text-slate-100 font-sans antialiased">
+    <div className="cb-shell min-h-dvh bg-[#F8F9FA] dark:bg-[#0a0b10] flex text-slate-900 dark:text-slate-100 font-sans antialiased">
       {/* Root-level Notification Dropdown */}
       {renderNotificationDropdown()}
 
       {/* MOBILE TOP HEADER BAR */}
-      <div className="md:hidden fixed top-0 inset-x-0 h-16 bg-white dark:bg-[#0d0f17] border-b border-slate-200 dark:border-white/10 flex items-center justify-between px-4 z-40 shadow-xs">
-        <div className="flex items-center gap-2">
-          <Logo className="h-7" />
-          <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/50">
-            Leave Portal
+      <div className="cb-mobile-header lg:hidden fixed top-0 inset-x-0 h-16 bg-white dark:bg-[#0d0f17] border-b border-slate-200 dark:border-white/10 flex items-center justify-between px-4 z-40 shadow-xs">
+        <div className="flex items-center gap-2 min-w-0">
+          <Logo className="h-7 shrink-0" />
+          <span className="hidden min-[380px]:inline text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/50">
+            Team Portal
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -1055,6 +1067,8 @@ export default function App() {
             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
             className="p-2 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white focus:outline-none focus:bg-slate-100 dark:focus:bg-slate-800 rounded-xl transition cursor-pointer"
             aria-label="Toggle navigation menu"
+            aria-expanded={isSidebarOpen}
+            aria-controls="cb-sidebar"
           >
             {isSidebarOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
           </button>
@@ -1065,14 +1079,14 @@ export default function App() {
       {isSidebarOpen && (
         <div 
           onClick={() => setIsSidebarOpen(false)}
-          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 md:hidden animate-fade-in"
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 lg:hidden animate-fade-in"
         />
       )}
 
       {/* LEFT NAVIGATION PERSISTENT SIDEBAR & MOBILE DRAWER */}
-      <aside 
-        className={`fixed md:sticky top-0 left-0 h-screen w-64 bg-white dark:bg-[#0d0f17] border-r border-slate-200/80 dark:border-white/10 p-5 flex flex-col justify-between shrink-0 z-50 transition-transform duration-300 md:translate-x-0 overflow-y-auto ${
-          isSidebarOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full md:translate-x-0"
+      <aside id="cb-sidebar"
+        className={`cb-sidebar fixed lg:sticky top-0 left-0 h-dvh w-64 max-w-[85vw] bg-white dark:bg-[#0d0f17] border-r border-slate-200/80 dark:border-white/10 p-5 flex flex-col justify-between shrink-0 z-50 transition-transform duration-300 lg:translate-x-0 overflow-y-auto ${
+          isSidebarOpen ? "translate-x-0 shadow-2xl" : "cb-sidebar-closed -translate-x-full lg:translate-x-0"
         }`}
       >
         <div className="space-y-6">
@@ -1081,13 +1095,14 @@ export default function App() {
             <div>
               <Logo className="h-8" />
               <p className="text-[10px] text-slate-400 dark:text-slate-500 font-bold uppercase tracking-widest mt-1">
-                Leave Request Portal
+                Employee Workspace
               </p>
             </div>
             {/* Close button inside mobile drawer */}
             <button 
               onClick={() => setIsSidebarOpen(false)}
-              className="md:hidden p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg cursor-pointer"
+              aria-label="Close navigation menu"
+              className="lg:hidden p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -1113,14 +1128,16 @@ export default function App() {
           </div>
 
           {/* Navigation Links */}
-          <nav className="space-y-1.5">
+          <nav aria-label="Main navigation" className="space-y-1.5">
+            <p className="px-3.5 pb-1 text-[10px] font-bold uppercase tracking-widest text-slate-500">Workspace</p>
             {/* 1. Leave Requests */}
             <button
               onClick={() => {
                 setCurrentView("leave-requests");
                 setIsSidebarOpen(false);
               }}
-              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
+              aria-current={currentView === "leave-requests" ? "page" : undefined}
+              className={`cb-nav-link w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
                 currentView === "leave-requests" 
                   ? "bg-slate-900 text-white dark:bg-indigo-600 dark:text-white shadow-xs font-bold" 
                   : "text-slate-650 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5"
@@ -1143,7 +1160,8 @@ export default function App() {
                 setCurrentView("team-management");
                 setIsSidebarOpen(false);
               }}
-              className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
+              aria-current={currentView === "team-management" ? "page" : undefined}
+              className={`cb-nav-link w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
                 currentView === "team-management" 
                   ? "bg-slate-900 text-white dark:bg-indigo-600 dark:text-white shadow-xs font-bold" 
                   : "text-slate-650 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5"
@@ -1159,7 +1177,8 @@ export default function App() {
                 setCurrentView("company-assets");
                 setIsSidebarOpen(false);
               }}
-              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
+              aria-current={currentView === "company-assets" ? "page" : undefined}
+              className={`cb-nav-link w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
                 currentView === "company-assets" 
                   ? "bg-slate-900 text-white dark:bg-indigo-600 dark:text-white shadow-xs font-bold" 
                   : "text-slate-650 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5"
@@ -1167,7 +1186,7 @@ export default function App() {
             >
               <div className="flex items-center gap-3">
                 <Laptop className="w-4.5 h-4.5" />
-                <span>Company Assets</span>
+                <span>{isAdmin ? "Company Assets" : "My Assets"}</span>
               </div>
               {(() => {
                 const alertCount = assets.filter((a) => {
@@ -1195,7 +1214,8 @@ export default function App() {
                 setCurrentView("settings");
                 setIsSidebarOpen(false);
               }}
-              className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
+              aria-current={currentView === "settings" ? "page" : undefined}
+              className={`cb-nav-link w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
                 currentView === "settings" 
                   ? "bg-slate-900 text-white dark:bg-indigo-600 dark:text-white shadow-xs font-bold" 
                   : "text-slate-650 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5"
@@ -1263,7 +1283,7 @@ export default function App() {
       </aside>
 
       {/* RIGHT MAIN WINDOW */}
-      <div className="flex-1 flex flex-col min-w-0 md:pt-0 pt-16">
+      <main id="cb-main" className="cb-main flex-1 flex flex-col min-w-0 lg:pt-0 pt-16">
         {currentView === "leave-requests" && (
           <LeaveRequests 
             user={user}
@@ -1335,10 +1355,10 @@ export default function App() {
             isAdmin={isAdmin}
           />
         )}
-      </div>
+      </main>
 
       {/* Floating Toast Notifications */}
-      <div className="fixed bottom-4 sm:bottom-5 right-4 sm:right-5 left-4 sm:left-auto z-[9999] flex flex-col gap-2.5 max-w-sm w-full pointer-events-none">
+      <div className="cb-toasts fixed bottom-4 sm:bottom-5 right-4 sm:right-5 left-4 sm:left-auto z-[9999] flex flex-col gap-2.5 max-w-sm pointer-events-none" aria-live="polite">
         <AnimatePresence>
           {toasts.map((toast) => (
             <motion.div

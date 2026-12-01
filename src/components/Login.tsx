@@ -71,32 +71,32 @@ export default function Login({ onLoginSuccess }: LoginProps) {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] flex flex-col justify-center py-12 sm:px-6 lg:px-8 antialiased font-sans">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
+    <div className="cb-login min-h-dvh bg-[#F8F9FA] flex flex-col justify-center py-8 px-4 sm:py-12 sm:px-6 lg:px-8 antialiased font-sans">
+      <div className="mx-auto w-full max-w-md text-center">
         <div className="flex justify-center mb-6">
           <Logo className="h-10" />
         </div>
-        <h2 className="text-3xl font-extrabold text-slate-900 tracking-tight">
-          Leave Management Portal
+        <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+          CodeByte Employee Portal
         </h2>
         <p className="mt-2 text-sm text-slate-500">
-          Secure, whitelist-only employee leave request portal
+          Leave requests, team directory and company assets
         </p>
       </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white py-8 px-6 shadow-xl rounded-2xl border border-slate-200/60 sm:px-10 space-y-6">
+      <div className="mt-6 mx-auto w-full max-w-md">
+        <div className="bg-white py-6 px-4 sm:py-8 shadow-xl rounded-2xl border border-slate-200/60 sm:px-10 space-y-6">
           
           {/* Whitelist Banner */}
           <div className="bg-slate-50 border border-slate-200/80 p-4 rounded-xl flex gap-3">
             <Shield className="w-5 h-5 text-slate-600 shrink-0 mt-0.5" />
             <div className="text-xs text-slate-600 leading-relaxed">
-              <span className="font-bold text-slate-800">Dynamic Security:</span> Only registered emails in the active Team Members list or Admin whitelist can log in. Unauthorized access is auto-blocked.
+              <span className="font-bold text-slate-800">Company access only.</span> Sign in with a registered CodeByte team or administrator email.
             </div>
           </div>
 
           {error && (
-            <div className="bg-rose-50 border border-rose-200 p-4 rounded-xl flex gap-3 text-rose-900 text-xs animate-shake">
+            <div role="alert" className="bg-rose-50 border border-rose-200 p-4 rounded-xl flex gap-3 text-rose-900 text-xs animate-shake">
               <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
               <div className="space-y-1">
                 {error === "unauthorized-domain" ? (
@@ -124,7 +124,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
             <button
               onClick={handleGoogleLogin}
               disabled={loading || !auth || !googleProvider}
-              className={`w-full flex justify-center items-center gap-3 py-2.5 px-4 border border-slate-200 rounded-xl bg-white hover:bg-slate-50 text-sm font-semibold text-slate-700 shadow-sm transition ${
+              className={`w-full min-h-12 flex justify-center items-center gap-3 py-2.5 px-4 border border-slate-200 rounded-xl bg-white hover:bg-slate-50 text-sm font-semibold text-slate-700 shadow-sm transition ${
                 (loading || !auth || !googleProvider) ? "opacity-50 cursor-not-allowed" : ""
               }`}
             >

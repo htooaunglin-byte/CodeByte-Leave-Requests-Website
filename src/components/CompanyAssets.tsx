@@ -44,6 +44,9 @@ import {
   Calendar,
   Users,
   ExternalLink,
+  ChevronDown,
+  ChevronRight,
+  Settings2,
 } from "lucide-react";
 import {
   AssetFormModal,
@@ -173,6 +176,8 @@ export default function CompanyAssets({
   const [ownershipFilter, setOwnershipFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [employeeFilter, setEmployeeFilter] = useState<string>("all");
+  const [showFilters, setShowFilters] = useState(false);
+  const [showTools, setShowTools] = useState(false);
 
   // Selected Asset for Details Panel
   const [selectedAssetId, setSelectedAssetId] = useState<string | null>(null);
@@ -295,9 +300,9 @@ export default function CompanyAssets({
           return false;
         }
       }
-      if (categoryFilter !== "" && asset.category !== categoryFilter) return false;
-      if (ownershipFilter !== "all" && asset.ownershipType !== ownershipFilter) return false;
-      if (locationFilter !== "all" && towerLocation(asset.location) !== locationFilter) return false;
+      if (isAdmin && categoryFilter !== "" && asset.category !== categoryFilter) return false;
+      if (isAdmin && ownershipFilter !== "all" && asset.ownershipType !== ownershipFilter) return false;
+      if (isAdmin && locationFilter !== "all" && towerLocation(asset.location) !== locationFilter) return false;
       if (isAdmin && employeeFilter !== "all") {
         if (employeeFilter === "unassigned") {
           if (asset.status === "Assigned" || asset.assignedEmployeeId) return false;
@@ -334,8 +339,8 @@ export default function CompanyAssets({
   }, [matchingAssets]);
 
   const filteredAssets = useMemo(
-    () => statusFilter === "all" ? matchingAssets : matchingAssets.filter(asset => asset.status === statusFilter),
-    [matchingAssets, statusFilter]
+    () => !isAdmin || statusFilter === "all" ? matchingAssets : matchingAssets.filter(asset => asset.status === statusFilter),
+    [matchingAssets, statusFilter, isAdmin]
   );
 
   const sortedTeamMembers = useMemo(() => {
@@ -388,18 +393,15 @@ export default function CompanyAssets({
     setEmployeeFilter("all");
   };
 
-  const hasActiveFilters =
-    search.trim() !== "" ||
-    locationFilter !== "all" ||
-    categoryFilter !== "" ||
-    ownershipFilter !== "all" ||
-    statusFilter !== "all" ||
-    employeeFilter !== "all";
+  const advancedFilterCount = isAdmin ? [
+    locationFilter !== "all", categoryFilter !== "", ownershipFilter !== "all", employeeFilter !== "all", statusFilter !== "all",
+  ].filter(Boolean).length : 0;
+  const hasActiveFilters = search.trim() !== "" || advancedFilterCount > 0;
 
   if (assetError) {
     return (
       <section className="p-6 space-y-3" role="alert">
-        <h1 className="text-2xl font-bold">{isAdmin ? "Company Assets" : "My Assigned Assets"}</h1>
+        <h1 className="text-2xl font-bold">{isAdmin ? "Company Assets" : "My Assets"}</h1>
         <p>{assetError}</p>
         <button type="button" className="rounded-lg px-4 py-2 bg-indigo-600 text-white" onClick={onRetry}>Retry</button>
       </section>
@@ -407,61 +409,51 @@ export default function CompanyAssets({
   }
 
   return (
-    <div className="min-w-0 p-3 sm:p-6 md:p-8 space-y-4 sm:space-y-6 flex-1 max-w-7xl mx-auto w-full">
+    <div className="cb-page cb-assets-page min-w-0 p-4 sm:p-6 xl:p-8 space-y-5 sm:space-y-6 flex-1 max-w-7xl mx-auto w-full">
       {/* Page Header */}
       <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-            {isAdmin ? "Company Assets" : "My Assigned Assets"}
+            {isAdmin ? "Company Assets" : "My Assets"}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             {isAdmin
-              ? "Track company-owned and rented hardware, active employee assignments, accessories, and return history."
-              : "View equipment and accessories currently assigned to you."}
+              ? "Manage inventory, assign equipment and track returns."
+              : "Your work equipment, accessories and assignment details in one place."}
           </p>
         </div>
 
-        {isAdmin ? (
-          <div className="flex flex-wrap items-center gap-2 xl:justify-end">
-          <button type="button" onClick={() => setManageCategories(true)} disabled={!!categoryError}
-            className="rounded-lg border px-3 py-2.5 text-sm font-semibold">Categories</button>
-          <button type="button" disabled={loadingAssets || (assets.length > 0 && !filteredAssets.length)}
-            onClick={() => downloadInventory(filteredAssets)}
-            className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:bg-slate-500">
-            <Download size={16} aria-hidden="true" />
-            {loadingAssets ? "Loading assets…" : !assets.length ? "Export CSV template" : !filteredAssets.length ? "No matches to export" : `Export CSV (${filteredAssets.length})`}
-          </button>
-          <button type="button" disabled={loadingAssets} onClick={() => setImportOpen(true)}
-            className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-indigo-400 px-4 py-2.5 text-sm font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-slate-800 disabled:opacity-50">
-            <Upload size={16} aria-hidden="true"/> Import CSV
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setEditingAsset(null);
-              setIsAssetFormOpen(true);
-            }}
-            className="inline-flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold shadow-sm transition cursor-pointer whitespace-nowrap"
-          >
-            <Plus className="w-4 h-4" />
-            Add Asset
-          </button>
-          </div>
-        ) : (
-          <div className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold">
-            <ShieldAlert className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-            <span>Personal Equipment View (Admin access required to manage inventory)</span>
+        {isAdmin && (
+          <div className="flex flex-wrap gap-2 shrink-0">
+            <button type="button" aria-expanded={showTools} aria-controls="cb-inventory-tools" onClick={() => setShowTools(value => !value)} className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
+              <Settings2 className="w-4 h-4 shrink-0" /> Inventory tools <ChevronDown className={`w-4 h-4 shrink-0 transition-transform ${showTools ? "rotate-180" : ""}`} />
+            </button>
+            <button type="button" onClick={() => { setEditingAsset(null); setIsAssetFormOpen(true); }} className="cb-primary inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold shadow-sm">
+              <Plus className="w-4 h-4 shrink-0" /> Add Asset
+            </button>
           </div>
         )}
       </div>
+
+      {isAdmin && showTools && (
+        <section id="cb-inventory-tools" className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
+          <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">Inventory tools</p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <button type="button" disabled={!!categoryError} onClick={() => setManageCategories(true)} className="rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-sm font-semibold disabled:opacity-50">Manage categories</button>
+            <button type="button" disabled={loadingAssets} onClick={() => setImportOpen(true)} className="flex justify-center items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-sm font-semibold disabled:opacity-50"><Upload size={16} /> Import CSV</button>
+            <button type="button" disabled={loadingAssets || (assets.length > 0 && !filteredAssets.length)} onClick={() => downloadInventory(filteredAssets)} className="flex justify-center items-center gap-2 rounded-lg bg-emerald-700 text-white px-3 py-2.5 text-sm font-semibold hover:bg-emerald-800 disabled:opacity-50"><Download size={16} /> {loadingAssets ? "Loading…" : !assets.length ? "CSV template" : `Export CSV (${filteredAssets.length})`}</button>
+          </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400">CSV export includes the currently filtered inventory.</p>
+        </section>
+      )}
 
       {isAdmin && importOpen && <AssetImport categories={categories} assets={assets} close={() => setImportOpen(false)} save={onImportAssets} />}
 
       {isAdmin && categoryError && <p role="alert" className="text-sm">{categoryError} <button className="underline" onClick={() => setCategoryRetry(value => value + 1)}>Retry</button></p>}
       {isAdmin && manageCategories && <AssetCategories names={categories} close={() => setManageCategories(false)} />}
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Inventory counts are useful for administrators only. */}
+      {isAdmin && <div className="cb-asset-stats grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
         <button type="button" onClick={() => setStatusFilter("all")} aria-pressed={statusFilter === "all"}
           className="text-left cursor-pointer hover:border-indigo-400 aria-pressed:ring-2 aria-pressed:ring-indigo-500 focus-visible:outline-2 focus-visible:outline-offset-2 bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-xl border border-slate-200/70 dark:border-slate-800 shadow-2xs flex items-center justify-between">
           <span>
@@ -517,11 +509,11 @@ export default function CompanyAssets({
             <Wrench className="w-5 h-5" />
           </span>
         </button>
-      </div>
+      </div>}
 
       {/* Alert Banner: Rented Assets Due Within 30 Days or Overdue */}
       {rentalAlerts.length > 0 && (
-        <div className="bg-amber-50/90 dark:bg-amber-950/30 border border-amber-300/80 dark:border-amber-800/60 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="cb-equipment-alert bg-amber-50/90 dark:bg-amber-950/30 border border-amber-300/80 dark:border-amber-800/60 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-3">
             <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
             <div className="text-xs text-amber-950 dark:text-amber-200 space-y-1">
@@ -549,19 +541,19 @@ export default function CompanyAssets({
               </div>
             </div>
           </div>
-          <button
+          {isAdmin && <button
             type="button"
-            onClick={() => setOwnershipFilter("Rented")}
+            onClick={() => { setOwnershipFilter("Rented"); setShowFilters(true); }}
             className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-semibold shrink-0 cursor-pointer self-start sm:self-center"
           >
             Filter Rented Assets
-          </button>
+          </button>}
         </div>
       )}
 
       {/* Alert Banner: Deactivated / Former Employees Holding Assets */}
       {deactivatedEmployeeAssets.length > 0 && (
-        <div className="bg-rose-50/90 dark:bg-rose-950/30 border border-rose-300/80 dark:border-rose-800/60 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="cb-equipment-alert bg-rose-50/90 dark:bg-rose-950/30 border border-rose-300/80 dark:border-rose-800/60 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-3">
             <ShieldAlert className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
             <div className="text-xs text-rose-950 dark:text-rose-200 space-y-1">
@@ -597,15 +589,19 @@ export default function CompanyAssets({
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
             <input
               type="text"
-              placeholder="Search by asset code, name, serial number, brand, or employee..."
+              aria-label="Search assets"
+              placeholder={isAdmin ? "Search code, name, or employee…" : "Find your equipment…"}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full pl-9 pr-4 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:bg-white dark:focus:bg-slate-800 transition"
             />
           </div>
 
-          {/* Filter Dropdowns */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+          {isAdmin && <button type="button" aria-expanded={showFilters} aria-controls="cb-asset-filters" onClick={() => setShowFilters(value => !value)} className="flex items-center justify-between gap-2 w-full rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
+            <span className="flex items-center gap-2"><Filter className="w-4 h-4 shrink-0" /> {showFilters ? "Hide filters" : "More filters"}{advancedFilterCount > 0 ? ` (${advancedFilterCount} active)` : ""}</span><ChevronDown className={`w-4 h-4 shrink-0 transition-transform ${showFilters ? "rotate-180" : ""}`} />
+          </button>}
+          {/* Advanced inventory filters are available on demand. */}
+          {isAdmin && showFilters && <div id="cb-asset-filters" className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2.5">
             <select
               aria-label="Filter by tower"
               value={locationFilter}
@@ -617,6 +613,7 @@ export default function CompanyAssets({
             </select>
 
             <select
+              aria-label="Filter by category"
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
               className="min-w-0 px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
@@ -626,6 +623,7 @@ export default function CompanyAssets({
             </select>
 
             <select
+              aria-label="Filter by ownership"
               value={ownershipFilter}
               onChange={(e) => setOwnershipFilter(e.target.value)}
               className="min-w-0 px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
@@ -636,6 +634,7 @@ export default function CompanyAssets({
             </select>
 
             <select
+              aria-label="Filter by status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               className="min-w-0 px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
@@ -650,7 +649,8 @@ export default function CompanyAssets({
 
             {isAdmin && (
               <select
-                value={employeeFilter}
+                aria-label="Filter by employee"
+              value={employeeFilter}
                 onChange={(e) => setEmployeeFilter(e.target.value)}
                 className="min-w-0 px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
               >
@@ -663,11 +663,11 @@ export default function CompanyAssets({
                 ))}
               </select>
             )}
-          </div>
+          </div>}
         </div>
 
         {hasActiveFilters && (
-          <div className="flex items-center justify-between pt-1 text-xs text-slate-500 dark:text-slate-400">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-slate-500 dark:text-slate-400">
             <span>
               Showing <strong className="font-mono">{filteredAssets.length}</strong> of{" "}
               <strong className="font-mono">{visibleAssets.length}</strong> assets
@@ -683,28 +683,63 @@ export default function CompanyAssets({
         )}
       </div>
 
-      {/* Main Assets Table */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/70 dark:border-slate-800 shadow-2xs overflow-hidden">
-        {!loadingAssets && filteredAssets.length > 0 && (
-          <div className="grid gap-3 p-3 md:grid-cols-2 xl:hidden">
-            {filteredAssets.map(asset => <article key={asset.id} className="min-w-0 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0"><span className="break-all font-mono text-xs text-indigo-600 dark:text-indigo-300">{asset.assetCode}</span>
-                  <h3 className="break-words font-semibold">{asset.assetName}</h3></div>
-                <span className="shrink-0 rounded-md bg-slate-100 px-2 py-1 text-xs dark:bg-slate-800">{asset.status}</span>
-              </div>
-              <p className="mt-2 break-words text-sm">{[asset.category, asset.location, asset.assignedEmployeeName].filter(Boolean).join(" · ")}</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" className="rounded-lg border px-3 py-2 text-sm" onClick={() => {setSelectedAssetId(asset.id); setDetailsTab("overview");}}>View details</button>
-                {isAdmin && <button type="button" className="rounded-lg bg-rose-700 px-3 py-2 text-sm font-semibold text-white" onClick={() => setRetireOrDeleteTarget({asset, mode: "delete"})}>Delete</button>}
-              </div>
-            </article>)}
+      {/* Inventory and personal equipment cards. Loading and empty states never need a wide table. */}
+      <section className="space-y-3" aria-label={isAdmin ? "Asset inventory" : "Your equipment"}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-slate-900 dark:text-white">{isAdmin ? "Inventory" : "Your equipment"}</h2>
+          {!loadingAssets && <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{filteredAssets.length} {filteredAssets.length === 1 ? "item" : "items"}{hasActiveFilters ? ` of ${visibleAssets.length}` : ""}</span>}
+        </div>
+        {loadingAssets ? (
+          <div role="status" className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center text-sm text-slate-500 dark:text-slate-400">Loading equipment…</div>
+        ) : filteredAssets.length === 0 ? (
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center space-y-3">
+            <Package className="w-9 h-9 mx-auto text-slate-400" />
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{hasActiveFilters ? "No matching assets" : isAdmin ? "No company assets registered yet" : "No equipment assigned to you yet"}</h3>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{hasActiveFilters ? "Try another search or clear your filters." : isAdmin ? "Add equipment to start tracking inventory." : "When an administrator assigns equipment to you, it will appear here."}</p>
+            {hasActiveFilters ? <button type="button" onClick={resetFilters} className="text-sm font-semibold text-indigo-600 dark:text-indigo-400">Clear filters</button> : isAdmin && <button type="button" onClick={() => {setEditingAsset(null); setIsAssetFormOpen(true);}} className="cb-primary rounded-lg px-4 py-2 text-sm font-semibold">Add first asset</button>}
+          </div>
+        ) : (
+          <div className={`cb-asset-card-grid grid gap-3 sm:grid-cols-2 ${isAdmin ? "2xl:hidden" : "xl:grid-cols-3"}`}>
+            {filteredAssets.map(asset => {
+              const activeRecord = assignments.find(a => a.assetId === asset.id && a.status === "Active" && (isAdmin || (a.employeeEmail || "").toLowerCase().trim() === currentUserEmail));
+              const accessories = activeRecord?.accessoriesHandedOver ?? asset.accessories ?? [];
+              const rentalAlert = getRentalAlertInfo(asset);
+              const openDetails = () => {setSelectedAssetId(asset.id); setDetailsTab("overview");};
+              return <article key={asset.id} className="cb-asset-card min-w-0 rounded-xl border border-slate-200 p-4 dark:border-slate-700 flex flex-col gap-3">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 shrink-0">{getCategoryIcon(asset.category)}</div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="font-bold text-slate-900 dark:text-white leading-snug">{asset.assetName}</h3>
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{asset.assetCode} · {asset.category}</p>
+                    {asset.brandModel && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{asset.brandModel}</p>}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  <span className={`rounded-md px-2 py-1 font-semibold ${asset.status === "Available" ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300" : asset.status === "Assigned" ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300" : asset.status === "Under Maintenance" ? "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}>{isAdmin ? asset.status : "Assigned to you"}</span>
+                  <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-1 text-slate-600 dark:text-slate-300">{asset.ownershipType}</span>
+                </div>
+                <dl className="grid grid-cols-2 gap-3 text-xs border-t border-slate-100 dark:border-slate-800 pt-3">
+                  {isAdmin && <div className="col-span-2 min-w-0"><dt className="text-slate-500 dark:text-slate-400">Assigned employee</dt><dd className="font-semibold">{asset.status === "Assigned" ? asset.assignedEmployeeName || "Not specified" : "Unassigned"}{asset.status === "Assigned" && asset.assignedEmployeeDeactivated && <span className="text-rose-600 dark:text-rose-400"> (Deactivated)</span>}</dd></div>}
+                  <div className="min-w-0"><dt className="text-slate-500 dark:text-slate-400">{!isAdmin && activeRecord ? "Condition at handover" : "Condition"}</dt><dd className="font-semibold">{isAdmin ? asset.condition : activeRecord?.conditionAtHandover || asset.condition || "Not specified"}</dd></div>
+                  <div className="min-w-0"><dt className="text-slate-500 dark:text-slate-400">Location</dt><dd className="font-semibold">{asset.location || "Not specified"}</dd></div>
+                  {!isAdmin && <>
+                    <div className="col-span-2 min-w-0"><dt className="text-slate-500 dark:text-slate-400">Assigned on</dt><dd className="font-semibold">{activeRecord?.assignedDate || asset.assignedDate || "Not specified"}</dd></div>
+                    <div className="col-span-2 min-w-0"><dt className="text-slate-500 dark:text-slate-400">Accessories</dt><dd className="font-medium">{accessories.length ? accessories.join(", ") : "None listed"}</dd></div>
+                  </>}
+                  {asset.ownershipType === "Rented" && <div className="col-span-2 min-w-0"><dt className="text-slate-500 dark:text-slate-400">Rental end date</dt><dd className="font-semibold">{asset.rentalEndDate || "Not specified"}{["overdue", "due-today", "due-soon"].includes(rentalAlert.level) && <span className="block text-amber-700 dark:text-amber-300">{rentalAlert.label}</span>}</dd></div>}
+                </dl>
+                <div className="mt-auto flex flex-wrap gap-2">
+                  <button type="button" onClick={openDetails} className="cb-primary flex-1 rounded-lg px-3 py-2 text-sm font-semibold flex items-center justify-center gap-1.5">View details <ChevronRight className="w-4 h-4 shrink-0" /></button>
+                  {isAdmin && asset.status === "Available" && <button type="button" onClick={() => setAssignModalAsset(asset)} className="rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm font-semibold text-indigo-600 dark:text-indigo-400">Assign</button>}
+                  {isAdmin && asset.status === "Assigned" && <button type="button" onClick={() => setReturnModalAsset(asset)} className="rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm font-semibold text-emerald-700 dark:text-emerald-400">Return</button>}
+                </div>
+              </article>;
+            })}
           </div>
         )}
-        <div className={filteredAssets.length && !loadingAssets ? "hidden overflow-x-auto xl:block" : "overflow-x-auto"}>
-
+        {isAdmin && !loadingAssets && filteredAssets.length > 0 && <div className="hidden 2xl:block overflow-x-auto bg-white dark:bg-slate-900 rounded-xl border border-slate-200/70 dark:border-slate-800 shadow-sm">
           <table className="w-full text-left border-collapse">
-            <thead className="hidden xl:table-header-group">
+            <thead className="hidden 2xl:table-header-group">
               <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400">
                 <th className="py-3.5 px-5">Asset Code</th>
                 <th className="py-3.5 px-5">Asset Name</th>
@@ -717,73 +752,7 @@ export default function CompanyAssets({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
-              {loadingAssets ? (
-                Array.from({ length: 4 }).map((_, idx) => (
-                  <tr key={idx} className="animate-pulse">
-                    <td className="py-4 px-5">
-                      <div className="h-4 w-16 bg-slate-200 dark:bg-slate-800 rounded" />
-                    </td>
-                    <td className="py-4 px-5">
-                      <div className="h-4 w-40 bg-slate-200 dark:bg-slate-800 rounded" />
-                    </td>
-                    <td className="py-4 px-5">
-                      <div className="h-4 w-24 bg-slate-200 dark:bg-slate-800 rounded" />
-                    </td>
-                    <td className="py-4 px-5">
-                      <div className="h-4 w-32 bg-slate-200 dark:bg-slate-800 rounded" />
-                    </td>
-                    <td className="py-4 px-5">
-                      <div className="h-4 w-20 bg-slate-200 dark:bg-slate-800 rounded" />
-                    </td>
-                    <td className="py-4 px-5">
-                      <div className="h-4 w-16 bg-slate-200 dark:bg-slate-800 rounded" />
-                    </td>
-                    <td className="py-4 px-5">
-                      <div className="h-4 w-24 bg-slate-200 dark:bg-slate-800 rounded" />
-                    </td>
-                    {isAdmin && <td className="py-4 px-5" />}
-                  </tr>
-                ))
-              ) : filteredAssets.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={isAdmin ? 8 : 7}
-                    className="py-12 px-6 text-center text-slate-400 dark:text-slate-500"
-                  >
-                    <div className="max-w-sm mx-auto space-y-2">
-                      <Package className="w-8 h-8 mx-auto text-slate-300 dark:text-slate-600" />
-                      <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                        {hasActiveFilters
-                          ? "No matching assets found"
-                          : isAdmin
-                          ? "No company assets registered yet"
-                          : "No equipment currently assigned to you"}
-                      </p>
-                      <p className="text-xs text-slate-400 dark:text-slate-500">
-                        {hasActiveFilters
-                          ? "Try adjusting your search query or clearing the active filters."
-                          : isAdmin
-                          ? "Add your first laptop, monitor, phone, or rented device to begin tracking assignments."
-                          : "When an administrator assigns company equipment to you, its details and accessories will appear here."}
-                      </p>
-                      {isAdmin && !hasActiveFilters && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingAsset(null);
-                            setIsAssetFormOpen(true);
-                          }}
-                          className="mt-2 inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 dark:bg-indigo-600 text-white rounded-lg text-xs font-semibold cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          Add First Asset
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                filteredAssets.map((asset) => {
+              {filteredAssets.map((asset) => {
                   const rentalAlert = getRentalAlertInfo(asset);
                   const isFlaggedRental =
                     rentalAlert.level === "overdue" ||
@@ -1011,12 +980,11 @@ export default function CompanyAssets({
                       )}
                     </tr>
                   );
-                })
-              )}
+                })}
             </tbody>
           </table>
-        </div>
-      </div>
+        </div>}
+      </section>
 
       {/* =====================================================================
           ASSET DETAILS SLIDE-OVER PANEL
@@ -1028,7 +996,7 @@ export default function CompanyAssets({
             onClick={() => setSelectedAssetId(null)}
             aria-hidden="true"
           />
-          <div className="relative z-10 w-full max-w-xl bg-white dark:bg-slate-900 h-full shadow-2xl border-l border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden">
+          <div className="cb-drawer cb-assets-drawer relative z-10 w-full max-w-xl bg-white dark:bg-slate-900 h-full shadow-2xl border-l border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden">
             {/* Drawer Header */}
             <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/60 flex items-start justify-between gap-4 shrink-0">
               <div className="min-w-0">
@@ -1048,7 +1016,8 @@ export default function CompanyAssets({
               <button
                 type="button"
                 onClick={() => setSelectedAssetId(null)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-lg cursor-pointer"
+                aria-label="Close asset details"
+                className="shrink-0 p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-lg cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1134,7 +1103,7 @@ export default function CompanyAssets({
             )}
 
             {/* Drawer Navigation Tabs */}
-            <div className="px-6 pt-2 border-b border-slate-100 dark:border-slate-800 flex items-center gap-6 text-xs font-bold bg-white dark:bg-slate-900 shrink-0">
+            <div className="cb-assets-tabs px-6 pt-2 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-3 sm:gap-6 text-xs font-bold bg-white dark:bg-slate-900 shrink-0">
               <button
                 type="button"
                 onClick={() => setDetailsTab("overview")}
@@ -1144,7 +1113,7 @@ export default function CompanyAssets({
                     : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
                 }`}
               >
-                Overview & Accessories
+                Overview
               </button>
               <button
                 type="button"
@@ -1156,7 +1125,7 @@ export default function CompanyAssets({
                 }`}
               >
                 <History className="w-3.5 h-3.5" />
-                Assignment History ({selectedAssetAssignments.length})
+                History ({selectedAssetAssignments.length})
               </button>
               {isAdmin && (
                 <button
@@ -1175,7 +1144,7 @@ export default function CompanyAssets({
             </div>
 
             {/* Drawer Body */}
-            <div className="p-6 overflow-y-auto space-y-6 flex-1">
+            <div className="p-4 sm:p-6 overflow-y-auto space-y-6 flex-1 min-w-0 min-h-0">
               {detailsTab === "overview" && (
                 <>
                   {/* Rental Alert Banner inside Details */}
