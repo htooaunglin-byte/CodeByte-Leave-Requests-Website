@@ -147,6 +147,25 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Shared holiday calendar. Exact-date overrides keep historical defaults intact.
+    // A disabled document suppresses a built-in holiday; deleting restores the default.
+    match /holiday_overrides/{dateId} {
+      function validHoliday() {
+        let d = request.resource.data;
+        let fields = ['enabled', 'nameEn', 'nameMm', 'category', 'updatedAt', 'updatedByEmail'];
+        return dateId.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$') &&
+          d.keys().hasAll(fields) && d.keys().hasOnly(fields) &&
+          d.enabled is bool && d.nameEn is string && d.nameEn.size() <= 120 &&
+          d.nameMm is string && d.nameMm.size() <= 120 &&
+          d.category in ['national', 'cultural', 'religious', 'company'] &&
+          (d.enabled == true ? d.nameEn.size() > 0 : (d.nameEn == '' && d.nameMm == '')) &&
+          d.updatedAt == request.time && d.updatedByEmail == userEmail();
+      }
+      allow get, list: if isSignedIn();
+      allow create, update: if verifiedAccount() && isAdmin() && validHoliday();
+      allow delete: if verifiedAccount() && isAdmin();
+    }
+
     // 6. Asset Activity Audit Logs (/asset_logs/{logId})
     // Audit logs are append-only for admins and cannot be modified or deleted.
     match /asset_logs/{logId} {

@@ -1,7 +1,7 @@
 export interface BurmeseHoliday {
   nameEn: string;
   nameMm: string;
-  category: "national" | "cultural" | "religious";
+  category: "national" | "cultural" | "religious" | "company";
   isMajor?: boolean;
 }
 
@@ -50,7 +50,7 @@ export const MOVEABLE_BURMESE_HOLIDAYS: Record<string, BurmeseHoliday> = {
   "2026-11-08": { nameEn: "Deepavali (Diwali)", nameMm: "ဒေဝါလီနေ့", category: "religious" },
   "2026-11-23": { nameEn: "Full Moon Day of Tazaungmone", nameMm: "တန်ဆောင်မုန်းလပြည့်နေ့", category: "religious", isMajor: true },
   "2026-11-24": { nameEn: "Tazaungdaing Holiday", nameMm: "တန်ဆောင်တိုင်ရုံးပိတ်ရက်", category: "cultural" },
-  "2026-12-03": { nameEn: "National Day", nameMm: "အမျိုးသားနေ့", category: "national" },
+  "2026-12-04": { nameEn: "National Day", nameMm: "အမျိုးသားနေ့", category: "national" },
 
   // 2027
   "2027-01-07": { nameEn: "Kayin New Year Day", nameMm: "ကရင်နှစ်သစ်ကူးနေ့", category: "cultural" },
@@ -66,70 +66,56 @@ export const MOVEABLE_BURMESE_HOLIDAYS: Record<string, BurmeseHoliday> = {
   "2027-12-28": { nameEn: "Kayin New Year Day", nameMm: "ကရင်နှစ်သစ်ကူးနေ့", category: "cultural" },
 };
 
-/**
- * Returns the Burmese holiday definition for a given YYYY-MM-DD date string, or null if none.
- */
-export function getBurmeseHoliday(dateStr: string): BurmeseHoliday | null {
-  if (!dateStr || dateStr.length < 10) return null;
+// A null override suppresses a built-in holiday for this exact date only.
+// A missing key uses the built-in calendar. All dates are civil YYYY-MM-DD dates.
+export type HolidayOverrides = Readonly<Record<string, BurmeseHoliday | null>>;
+export type HolidayChanges = Readonly<Record<string, BurmeseHoliday | null | undefined>>;
+export const EMPTY_HOLIDAY_OVERRIDES: HolidayOverrides = Object.freeze({});
+export const holidayCategories: BurmeseHoliday["category"][] = ["national", "cultural", "religious", "company"];
 
-  // Check exact YYYY-MM-DD in moveable holidays first
-  if (MOVEABLE_BURMESE_HOLIDAYS[dateStr]) {
-    return MOVEABLE_BURMESE_HOLIDAYS[dateStr];
-  }
-
-  // Check MM-DD in fixed holidays
-  const mmDd = dateStr.slice(5, 10); // "MM-DD"
-  if (FIXED_BURMESE_HOLIDAYS[mmDd]) {
-    return FIXED_BURMESE_HOLIDAYS[mmDd];
-  }
-
-  return null;
+export function isHolidayDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
-/**
- * Returns list of all Burmese holidays in a given year and month (1-indexed month)
- */
-export function getBurmeseHolidaysInMonth(year: number, month: number): { dateStr: string; holiday: BurmeseHoliday }[] {
-  const result: { dateStr: string; holiday: BurmeseHoliday }[] = [];
-  const monthPadded = String(month).padStart(2, "0");
-  
-  // Check days 1..31
-  for (let d = 1; d <= 31; d++) {
-    const dayPadded = String(d).padStart(2, "0");
-    const dateStr = `${year}-${monthPadded}-${dayPadded}`;
-    const h = getBurmeseHoliday(dateStr);
-    if (h) {
-      result.push({ dateStr, holiday: h });
-    }
-  }
-
-  return result;
+export function getBurmeseHoliday(dateStr: string, overrides: HolidayOverrides = EMPTY_HOLIDAY_OVERRIDES): BurmeseHoliday | null {
+  if (!isHolidayDate(dateStr)) return null;
+  if (Object.prototype.hasOwnProperty.call(overrides, dateStr)) return overrides[dateStr];
+  return MOVEABLE_BURMESE_HOLIDAYS[dateStr] || FIXED_BURMESE_HOLIDAYS[dateStr.slice(5)] || null;
 }
 
-/**
- * Checks if a range of dates [startDate, endDate] overlaps with any Burmese public holiday
- */
-export function getBurmeseHolidaysInRange(startDateStr: string, endDateStr: string): { dateStr: string; holiday: BurmeseHoliday }[] {
+export function applyHolidayChanges(overrides: HolidayOverrides, changes: HolidayChanges): HolidayOverrides {
+  const next = { ...overrides };
+  for (const [date, value] of Object.entries(changes)) {
+    if (value === undefined) delete next[date];
+    else next[date] = value;
+  }
+  return next;
+}
+
+export function sameHoliday(a: BurmeseHoliday | null | undefined, b: BurmeseHoliday | null | undefined): boolean {
+  if (!a || !b) return a === b;
+  return a.nameEn === b.nameEn && a.nameMm === b.nameMm && a.category === b.category;
+}
+
+export function getBurmeseHolidaysInMonth(year: number, month: number, overrides: HolidayOverrides = EMPTY_HOLIDAY_OVERRIDES): { dateStr: string; holiday: BurmeseHoliday }[] {
+  if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) return [];
+  const first = `${year}-${String(month).padStart(2, "0")}-01`;
+  const last = `${year}-${String(month).padStart(2, "0")}-${new Date(Date.UTC(year, month, 0)).getUTCDate()}`;
+  return getBurmeseHolidaysInRange(first, last, overrides);
+}
+
+export function getBurmeseHolidaysInRange(startDateStr: string, endDateStr: string, overrides: HolidayOverrides = EMPTY_HOLIDAY_OVERRIDES): { dateStr: string; holiday: BurmeseHoliday }[] {
   const holidays: { dateStr: string; holiday: BurmeseHoliday }[] = [];
-  if (!startDateStr || !endDateStr) return holidays;
-
-  const start = new Date(startDateStr);
-  const end = new Date(endDateStr);
-
-  if (isNaN(start.getTime()) || isNaN(end.getTime()) || start > end) return holidays;
-
-  const current = new Date(start);
+  if (!isHolidayDate(startDateStr) || !isHolidayDate(endDateStr) || startDateStr > endDateStr) return holidays;
+  const current = new Date(`${startDateStr}T00:00:00Z`);
+  const end = new Date(`${endDateStr}T00:00:00Z`);
   while (current <= end) {
-    const yyyy = current.getFullYear();
-    const mm = String(current.getMonth() + 1).padStart(2, "0");
-    const dd = String(current.getDate()).padStart(2, "0");
-    const dateStr = `${yyyy}-${mm}-${dd}`;
-    const h = getBurmeseHoliday(dateStr);
-    if (h) {
-      holidays.push({ dateStr, holiday: h });
-    }
-    current.setDate(current.getDate() + 1);
+    const dateStr = current.toISOString().slice(0, 10);
+    const holiday = getBurmeseHoliday(dateStr, overrides);
+    if (holiday) holidays.push({ dateStr, holiday });
+    current.setUTCDate(current.getUTCDate() + 1);
   }
-
   return holidays;
 }

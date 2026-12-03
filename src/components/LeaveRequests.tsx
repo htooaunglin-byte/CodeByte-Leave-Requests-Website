@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, FormEvent } from "react";
-import { LeaveRequest, LeaveType, LeaveAttachment, TeamMember, getDaysDifference, getMonthsInRange, getWorkingDaysInMonth, getTeamMemberRank } from "../types";
+import { LeaveRequest, LeaveType, LeaveAttachment, TeamMember, getDaysDifference as calculateWorkingDays, getTeamMemberRank } from "../types";
 import { leaveService } from "../firebase";
-import { getBurmeseHoliday, getBurmeseHolidaysInMonth, getBurmeseHolidaysInRange } from "../data/burmeseHolidays";
+import { getBurmeseHoliday as findHoliday, getBurmeseHolidaysInMonth as findMonthHolidays, getBurmeseHolidaysInRange as findRangeHolidays, type HolidayOverrides } from "../data/burmeseHolidays";
+import HolidayManager from "./HolidayManager";
 import { motion } from "motion/react";
 import { 
   Calendar as CalendarIcon, 
@@ -46,6 +47,10 @@ interface LeaveRequestsProps {
   leaveRequests: LeaveRequest[];
   loadingLeaves: boolean;
   adminEmails: string[];
+  holidayOverrides: HolidayOverrides;
+  holidaysReady: boolean;
+  holidayError: string | null;
+  onRetryHolidays: () => void;
 }
 
 export default function LeaveRequests({ 
@@ -54,8 +59,14 @@ export default function LeaveRequests({
   isLive, 
   leaveRequests, 
   loadingLeaves,
-  adminEmails = []
+  adminEmails = [],
+  holidayOverrides, holidaysReady, holidayError, onRetryHolidays
 }: LeaveRequestsProps) {
+  const getDaysDifference = (start: string, end: string) => calculateWorkingDays(start, end, holidayOverrides);
+  const getBurmeseHoliday = (date: string) => findHoliday(date, holidayOverrides);
+  const getBurmeseHolidaysInMonth = (year: number, month: number) => findMonthHolidays(year, month, holidayOverrides);
+  const getBurmeseHolidaysInRange = (start: string, end: string) => findRangeHolidays(start, end, holidayOverrides);
+  const calendarUnavailable = "The shared holiday calendar is not synchronized. Please reconnect or retry before changing leave records.";
   const ADMIN_EMAILS = adminEmails && adminEmails.length > 0 ? adminEmails : [
     "htooaung.lin@code-byte.io",
     "ju.zaw@code-byte.io",
@@ -203,6 +214,8 @@ export default function LeaveRequests({
   const [calYear, setCalYear] = useState<number>(new Date().getFullYear());
   const [calMonth, setCalMonth] = useState<number>(new Date().getMonth());
   const [showHolidaysModal, setShowHolidaysModal] = useState<boolean>(false);
+  const [holidayEditorDate, setHolidayEditorDate] = useState<string | undefined>();
+  const [holidayEditorVersion, setHolidayEditorVersion] = useState(0);
   const [selectedCalDate, setSelectedCalDate] = useState<string>(() => {
     const today = new Date();
     return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
@@ -268,6 +281,7 @@ export default function LeaveRequests({
   const handleSaveEditRequest = async (e: FormEvent) => {
     e.preventDefault();
     if (!editingRequest) return;
+    if (!holidaysReady) { setEditError(calendarUnavailable); return; }
     
     if (!editStartDate) {
       setEditError("Start date is required.");
@@ -281,6 +295,7 @@ export default function LeaveRequests({
     }
 
     if (editStatus !== "Denied") {
+      if (getDaysDifference(editStartDate, effectiveEndDate) === 0) { setEditError("Select at least one working day; weekends and holidays do not require leave."); return; }
       const quotaCheck = validateLeaveQuota(
         editingRequest.requestorEmail,
         editLeaveType,
@@ -351,7 +366,7 @@ export default function LeaveRequests({
       const s2 = startStr;
       const e2 = endStr;
       
-      return s1 <= e2 && s2 <= e1;
+      return s1 <= e2 && s2 <= e1 && getDaysDifference(s1 > s2 ? s1 : s2, e1 < e2 ? e1 : e2) > 0;
     });
   };
 
@@ -369,7 +384,7 @@ export default function LeaveRequests({
       const dateStr = `${yyyy}-${mm}-${dd}`;
       
       const isWeekend = d.getDay() === 0 || d.getDay() === 6;
-      if (isWeekend) continue;
+      if (isWeekend || getBurmeseHoliday(dateStr)) continue;
       
       const approvedOnDay = requests.filter(r => r.status === "Approved" && r.startDate <= dateStr && r.endDate >= dateStr);
       const uniqueAwayEmails = new Set(approvedOnDay.map(r => r.requestorEmail?.toLowerCase().trim()));
@@ -445,7 +460,7 @@ export default function LeaveRequests({
       const intersectStart = start > req.startDate ? start : req.startDate;
       const intersectEnd = end < req.endDate ? end : req.endDate;
       
-      if (intersectStart <= intersectEnd) {
+      if (intersectStart <= intersectEnd && getDaysDifference(intersectStart, intersectEnd) > 0) {
         if (intersectStart === intersectEnd) {
           const type1 = type;
           const type2 = req.dayType || "Full Day";
@@ -557,6 +572,7 @@ export default function LeaveRequests({
     setError(null);
     setSuccess(null);
 
+    if (!holidaysReady) { setError(calendarUnavailable); return; }
     const isHalfDay = dayType === "AM" || dayType === "PM";
     const effectiveEndDate = isHalfDay ? startDate : endDate;
 
@@ -580,7 +596,7 @@ export default function LeaveRequests({
 
     const calculatedDays = getDaysDifference(startDate, effectiveEndDate);
     if (calculatedDays === 0) {
-      setError("The selected date range contains only weekends or public holidays. Please select valid working days.");
+      setError("The selected date range contains only weekends or company holidays. Please select valid working days.");
       return;
     }
 
@@ -708,6 +724,7 @@ export default function LeaveRequests({
     setError(null);
     setSuccess(null);
 
+    if (!holidaysReady) { setError(calendarUnavailable); return; }
     if (!adminSelectedEmail) {
       setError("Please select an employee.");
       return;
@@ -728,7 +745,7 @@ export default function LeaveRequests({
 
     const calculatedAdminDays = getDaysDifference(adminStartDate, effectiveAdminEndDate);
     if (calculatedAdminDays === 0) {
-      setError("The selected date range contains only weekends or public holidays. Please select valid working days.");
+      setError("The selected date range contains only weekends or company holidays. Please select valid working days.");
       return;
     }
 
@@ -849,6 +866,11 @@ export default function LeaveRequests({
   const handleUpdateStatus = async (requestId: string, newStatus: "Approved" | "Denied") => {
     setError(null);
     setSuccess(null);
+    if (newStatus === "Approved") {
+      if (!holidaysReady) { setError(calendarUnavailable); return; }
+      const target = requests.find(r => r.id === requestId);
+      if (!target || getDaysDifference(target.startDate, target.dayType === "AM" || target.dayType === "PM" ? target.startDate : target.endDate) === 0) { setError("This request has no working days under the current holiday calendar. Review its dates before approving."); return; }
+    }
     try {
       if (isLive) {
         await leaveService.updateLeaveStatus(requestId, newStatus);
@@ -1153,6 +1175,7 @@ export default function LeaveRequests({
 
   // Export filtered leave requests to CSV spreadsheet file
   const handleExportCSV = () => {
+    if (!holidaysReady) { setError(calendarUnavailable); return; }
     const listToExport = activeHistoryTab === "team-history" ? filteredHistoryRequests : myFilteredRequests;
     if (listToExport.length === 0) {
       setError("No leave requests found matching the current filters to export.");
@@ -1422,6 +1445,7 @@ export default function LeaveRequests({
   }
 
   const getApprovedLeavesForDate = (dateStr: string) => {
+    if (getDaysDifference(dateStr, dateStr) === 0) return [];
     return requests.filter(req => {
       if (req.status !== "Approved") return false;
       return req.startDate <= dateStr && req.endDate >= dateStr;
@@ -1432,6 +1456,10 @@ export default function LeaveRequests({
 
   return (
     <div className="cb-page min-w-0 p-4 sm:p-6 xl:p-8 space-y-5 sm:space-y-6 flex-1 max-w-7xl mx-auto w-full">
+      {!holidaysReady && <div role="status" className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-3 text-sm text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+        <span>{holidayError || "Synchronizing the company holiday calendar…"} Leave counts are provisional; new leave submissions, edits and approvals are paused.</span>
+        <button type="button" className="rounded-lg border border-amber-300 dark:border-amber-700 px-3 py-1.5 font-semibold text-xs" onClick={onRetryHolidays}>Retry calendar</button>
+      </div>}
       {/* Header section */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -1772,7 +1800,7 @@ export default function LeaveRequests({
                   const h = getBurmeseHoliday(startDate);
                   const isWknd = (() => {
                     const d = new Date(startDate);
-                    return d.getDay() === 0 || d.getDay() === 6;
+                    return d.getUTCDay() === 0 || d.getUTCDay() === 6;
                   })();
 
                   if (h) {
@@ -1780,7 +1808,7 @@ export default function LeaveRequests({
                       <div className="mt-1 px-2.5 py-1 rounded-md bg-amber-50/90 dark:bg-amber-950/60 border border-amber-300/80 dark:border-amber-800/80 text-amber-900 dark:text-amber-100 text-[11px] font-bold flex items-center justify-between animate-fade-in shadow-2xs">
                         <span className="flex items-center gap-1.5 truncate">
                           <span>🇲🇲</span>
-                          <span className="truncate">{h.nameEn} ({h.nameMm})</span>
+                          <span className="truncate">{h.nameEn}{h.nameMm ? ` (${h.nameMm})` : ""}</span>
                         </span>
                         <span className="text-[10px] font-extrabold text-amber-800 dark:text-amber-300 shrink-0 ml-1">0 Days</span>
                       </div>
@@ -1827,7 +1855,7 @@ export default function LeaveRequests({
                     const h = getBurmeseHoliday(endDate);
                     const isWknd = (() => {
                       const d = new Date(endDate);
-                      return d.getDay() === 0 || d.getDay() === 6;
+                      return d.getUTCDay() === 0 || d.getUTCDay() === 6;
                     })();
 
                     if (h) {
@@ -1835,7 +1863,7 @@ export default function LeaveRequests({
                         <div className="mt-1 px-2.5 py-1 rounded-md bg-amber-50/90 dark:bg-amber-950/60 border border-amber-300/80 dark:border-amber-800/80 text-amber-900 dark:text-amber-100 text-[11px] font-bold flex items-center justify-between animate-fade-in shadow-2xs">
                           <span className="flex items-center gap-1.5 truncate">
                             <span>🇲🇲</span>
-                            <span className="truncate">{h.nameEn} ({h.nameMm})</span>
+                            <span className="truncate">{h.nameEn}{h.nameMm ? ` (${h.nameMm})` : ""}</span>
                           </span>
                           <span className="text-[10px] font-extrabold text-amber-800 dark:text-amber-300 shrink-0 ml-1">0 Days</span>
                         </div>
@@ -1886,7 +1914,7 @@ export default function LeaveRequests({
                     {rawDays === 0 ? (
                       <span className="text-rose-600 dark:text-rose-400 flex items-center gap-1 font-extrabold bg-rose-50 dark:bg-rose-950/60 px-2 py-0.5 rounded border border-rose-200 dark:border-rose-800">
                         <AlertTriangle className="w-3.5 h-3.5" />
-                        0 Days (Weekend / Public Holiday)
+                        0 Days (Weekend / Holiday)
                       </span>
                     ) : (
                       <span className="text-indigo-600 dark:text-indigo-400 font-extrabold text-sm font-mono">
@@ -1895,12 +1923,12 @@ export default function LeaveRequests({
                     )}
                   </div>
 
-                  {/* Row 2: Overlapping Public Holidays Notice (if any) */}
+                  {/* Row 2: Overlapping Holidays Notice (if any) */}
                   {overlappingHolidays.length > 0 && (
                     <div className="p-2 bg-amber-50/90 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/60 rounded-lg text-xs text-amber-900 dark:text-amber-200 space-y-1">
                       <div className="flex items-center gap-1.5 font-bold text-[11px]">
                         <span>🇲🇲</span>
-                        <span>Overlaps with {overlappingHolidays.length} Public Holiday{overlappingHolidays.length > 1 ? "s" : ""}:</span>
+                        <span>Overlaps with {overlappingHolidays.length} Holiday{overlappingHolidays.length > 1 ? "s" : ""}:</span>
                       </div>
                       <div className="flex flex-wrap gap-1 pt-0.5">
                         {overlappingHolidays.map((h) => (
@@ -2049,7 +2077,7 @@ export default function LeaveRequests({
               </button>
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || !holidaysReady}
                 className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-sm font-semibold flex items-center justify-center gap-2 shadow-xs transition disabled:opacity-55 cursor-pointer"
               >
                 {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
@@ -2159,9 +2187,9 @@ export default function LeaveRequests({
                 <span className="text-[10px] text-slate-400 font-mono">Auto-Calculated</span>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-[10px]">
-                <div className="flex items-center gap-1 px-2 py-1 rounded-md bg-amber-100/90 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 border border-amber-300/80 dark:border-amber-700/80 font-bold shadow-2xs" title="Official Gazetted Public Holidays do not deduct from annual leave allowance">
+                <div className="flex items-center gap-1 px-2 py-1 rounded-md bg-amber-100/90 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 border border-amber-300/80 dark:border-amber-700/80 font-bold shadow-2xs" title="Company holidays do not deduct from annual leave allowance">
                   <span>🇲🇲</span>
-                  <span>Public Holiday</span>
+                  <span>Holiday</span>
                   <span className="ml-0.5 px-1 bg-amber-200/80 dark:bg-amber-900 text-amber-950 dark:text-amber-100 rounded text-[9px]">0 Days</span>
                 </div>
                 <div className="flex items-center gap-1 px-2 py-1 rounded-md bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/80 dark:border-slate-700 font-bold shadow-2xs" title="Saturdays and Sundays are non-working weekend days">
@@ -2205,7 +2233,7 @@ export default function LeaveRequests({
                   const h = getBurmeseHoliday(adminStartDate);
                   const isWknd = (() => {
                     const d = new Date(adminStartDate);
-                    return d.getDay() === 0 || d.getDay() === 6;
+                    return d.getUTCDay() === 0 || d.getUTCDay() === 6;
                   })();
 
                   if (h) {
@@ -2213,7 +2241,7 @@ export default function LeaveRequests({
                       <div className="mt-1 px-2.5 py-1 rounded-md bg-amber-50/90 dark:bg-amber-950/60 border border-amber-300/80 dark:border-amber-800/80 text-amber-900 dark:text-amber-100 text-[11px] font-bold flex items-center justify-between animate-fade-in shadow-2xs">
                         <span className="flex items-center gap-1.5 truncate">
                           <span>🇲🇲</span>
-                          <span className="truncate">{h.nameEn} ({h.nameMm})</span>
+                          <span className="truncate">{h.nameEn}{h.nameMm ? ` (${h.nameMm})` : ""}</span>
                         </span>
                         <span className="text-[10px] font-extrabold text-amber-800 dark:text-amber-300 shrink-0 ml-1">0 Days</span>
                       </div>
@@ -2259,7 +2287,7 @@ export default function LeaveRequests({
                     const h = getBurmeseHoliday(adminEndDate);
                     const isWknd = (() => {
                       const d = new Date(adminEndDate);
-                      return d.getDay() === 0 || d.getDay() === 6;
+                      return d.getUTCDay() === 0 || d.getUTCDay() === 6;
                     })();
 
                     if (h) {
@@ -2267,7 +2295,7 @@ export default function LeaveRequests({
                         <div className="mt-1 px-2.5 py-1 rounded-md bg-amber-50/90 dark:bg-amber-950/60 border border-amber-300/80 dark:border-amber-800/80 text-amber-900 dark:text-amber-100 text-[11px] font-bold flex items-center justify-between animate-fade-in shadow-2xs">
                           <span className="flex items-center gap-1.5 truncate">
                             <span>🇲🇲</span>
-                            <span className="truncate">{h.nameEn} ({h.nameMm})</span>
+                            <span className="truncate">{h.nameEn}{h.nameMm ? ` (${h.nameMm})` : ""}</span>
                           </span>
                           <span className="text-[10px] font-extrabold text-amber-800 dark:text-amber-300 shrink-0 ml-1">0 Days</span>
                         </div>
@@ -2310,7 +2338,7 @@ export default function LeaveRequests({
                     {rawDays === 0 ? (
                       <span className="text-rose-600 dark:text-rose-400 flex items-center gap-1 font-extrabold bg-rose-50 dark:bg-rose-950/60 px-2 py-0.5 rounded border border-rose-200 dark:border-rose-800">
                         <AlertTriangle className="w-3.5 h-3.5" />
-                        0 Days (Weekend / Public Holiday)
+                        0 Days (Weekend / Holiday)
                       </span>
                     ) : (
                       <span className="text-indigo-600 dark:text-indigo-400 font-extrabold text-sm font-mono">
@@ -2323,7 +2351,7 @@ export default function LeaveRequests({
                     <div className="p-2 bg-amber-50/90 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/60 rounded-lg text-xs text-amber-900 dark:text-amber-200 space-y-1">
                       <div className="flex items-center gap-1.5 font-bold text-[11px]">
                         <span>🇲🇲</span>
-                        <span>Overlaps with {overlappingHolidays.length} Public Holiday{overlappingHolidays.length > 1 ? "s" : ""}:</span>
+                        <span>Overlaps with {overlappingHolidays.length} Holiday{overlappingHolidays.length > 1 ? "s" : ""}:</span>
                       </div>
                       <div className="flex flex-wrap gap-1 pt-0.5">
                         {overlappingHolidays.map((h) => (
@@ -2438,7 +2466,7 @@ export default function LeaveRequests({
               </button>
               <button
                 type="submit"
-                disabled={adminSubmitting}
+                disabled={adminSubmitting || !holidaysReady}
                 className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold flex items-center justify-center gap-2 shadow-xs transition disabled:opacity-55 cursor-pointer"
               >
                 {adminSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
@@ -2517,7 +2545,7 @@ export default function LeaveRequests({
                     {formatDateWithDayOfWeek(todayStr)}
                   </span>
                 </div>
-                {isWeekend ? (
+                {getBurmeseHoliday(todayStr) ? <div className="rounded-xl p-4 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 text-sm font-semibold">Office holiday: {getBurmeseHoliday(todayStr)?.nameEn}</div> : isWeekend ? (
                   <div className="flex flex-col items-center justify-center py-4 text-center space-y-1 bg-amber-50/50 text-amber-800 border border-amber-200/50 rounded-xl p-4 text-xs font-semibold animate-fade-in shadow-xs">
                     <span className="text-lg animate-bounce">☀️</span>
                     <h4 className="font-bold">Have a great weekend!</h4>
@@ -2572,7 +2600,7 @@ export default function LeaveRequests({
                     {formatDateWithDayOfWeek(tomorrowOrMondayStr)}
                   </span>
                 </div>
-                {leavesTomorrowOrMonday.length === 0 ? (
+                {getBurmeseHoliday(tomorrowOrMondayStr) ? <div className="rounded-xl p-4 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 text-sm font-semibold">Office holiday: {getBurmeseHoliday(tomorrowOrMondayStr)?.nameEn}</div> : leavesTomorrowOrMonday.length === 0 ? (
                   <div className="flex items-center gap-2 bg-indigo-50 text-indigo-800 border border-indigo-200/50 rounded-xl p-4 text-xs font-semibold animate-fade-in shadow-xs">
                     <span className="text-base shrink-0">✨</span>
                     <span>Everyone is scheduled to be present {isFridayOrWeekend ? "on Monday" : "tomorrow"}!</span>
@@ -2937,19 +2965,18 @@ export default function LeaveRequests({
               <CalendarIcon className="w-5 h-5 text-indigo-600" />
               Team Leave Calendar
             </h2>
-            <p className="text-xs text-slate-500">Select a date to see approved leaves and Myanmar public holidays.</p>
+            <p className="text-xs text-slate-500">Select a date to see approved leave and company holidays.</p>
           </div>
           
           <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
-            {/* Burmese Public Holidays Badge Button */}
+            {/* Burmese Holidays Badge Button */}
             <button
               type="button"
-              onClick={() => setShowHolidaysModal(prev => !prev)}
+              onClick={() => { setHolidayEditorDate(undefined); setShowHolidaysModal(prev => !prev); }}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-900 dark:text-amber-200 border border-amber-200/80 dark:border-amber-800/60 rounded-xl text-xs font-bold transition cursor-pointer shadow-2xs"
             >
               <span>🇲🇲</span>
-              <span className="hidden sm:inline">Myanmar</span>
-              <span>Holidays</span>
+              <span>{isAdmin ? "Manage holidays" : "Holidays"}</span>
               <span className="bg-amber-200/80 dark:bg-amber-800/80 text-amber-950 dark:text-amber-100 text-[10px] px-1.5 py-0.2 rounded-full font-extrabold">
                 {getBurmeseHolidaysInMonth(calYear, calMonth + 1).length}
               </span>
@@ -2976,66 +3003,15 @@ export default function LeaveRequests({
             </div>
           </div>
 
-          {/* Popover list for Burmese Holidays in current month */}
-          {showHolidaysModal && (
-            <div className="absolute top-full right-0 mt-2 w-80 max-w-full sm:w-96 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-4 z-50 animate-fade-in space-y-3">
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
-                <div className="flex items-center gap-2">
-                  <span className="text-base">🇲🇲</span>
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                    Burmese Public Holidays ({monthNames[calMonth]} {calYear})
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowHolidaysModal(false)}
-                  className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              {(() => {
-                const holidaysInCurrentMonth = getBurmeseHolidaysInMonth(calYear, calMonth + 1);
-                if (holidaysInCurrentMonth.length === 0) {
-                  return (
-                    <p className="text-xs text-slate-500 dark:text-slate-400 italic py-3 text-center">
-                      No gazetted public holidays in {monthNames[calMonth]} {calYear}.
-                    </p>
-                  );
-                }
-
-                return (
-                  <div className="space-y-2 max-h-64 overflow-y-auto pr-1 scrollbar-thin">
-                    {holidaysInCurrentMonth.map(({ dateStr, holiday }) => (
-                      <div
-                        key={dateStr}
-                        onClick={() => {
-                          setSelectedCalDate(dateStr);
-                          setShowHolidaysModal(false);
-                        }}
-                        className="p-2.5 rounded-xl bg-amber-50/60 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-800/50 hover:border-amber-300 dark:hover:border-amber-700 hover:bg-amber-100/50 dark:hover:bg-amber-900/40 transition cursor-pointer flex items-start justify-between gap-3"
-                      >
-                        <div className="space-y-0.5">
-                          <div className="text-xs font-bold text-amber-950 dark:text-amber-200 flex items-center gap-1.5">
-                            <span>🇲🇲</span>
-                            <span>{holiday.nameEn}</span>
-                          </div>
-                          <div className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
-                            {holiday.nameMm}
-                          </div>
-                        </div>
-                        <span className="text-[10px] font-mono font-bold text-amber-900 dark:text-amber-200 shrink-0 bg-white/80 dark:bg-slate-800/80 px-2 py-0.5 rounded-md border border-amber-200 dark:border-amber-800/60">
-                          {formatDateForDisplay(dateStr)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                );
-              })()}
-            </div>
-          )}
         </div>
+        {showHolidaysModal && <HolidayManager
+          key={`${holidayEditorDate || "holiday-list"}:${holidayEditorVersion}`}
+          year={calYear} month={calMonth + 1} selectedDate={selectedCalDate} initialEditDate={holidayEditorDate}
+          overrides={holidayOverrides} ready={holidaysReady} isAdmin={isAdmin} requests={requests}
+          onMonthChange={(year, month) => { setCalYear(year); setCalMonth(month - 1); setSelectedCalDate(`${year}-${String(month).padStart(2, "0")}-01`); }}
+          onSelect={date => { setSelectedCalDate(date); setCalYear(Number(date.slice(0,4))); setCalMonth(Number(date.slice(5,7)) - 1); }}
+          onClose={() => { setShowHolidaysModal(false); setHolidayEditorDate(undefined); }}
+        />}
 
         {/* Responsive Calendar Layout */}
         <div className="space-y-1">
@@ -3106,7 +3082,7 @@ export default function LeaveRequests({
                     
                     <div className="flex items-center gap-1">
                       {burmeseHoliday && (
-                        <span className="text-[10px]" title={`🇲🇲 Public Holiday: ${burmeseHoliday.nameEn} (${burmeseHoliday.nameMm})`}>
+                        <span className="text-[10px]" title={`Holiday: ${burmeseHoliday.nameEn}${burmeseHoliday.nameMm ? ` (${burmeseHoliday.nameMm})` : ""}`}>
                           🇲🇲
                         </span>
                       )}
@@ -3122,9 +3098,9 @@ export default function LeaveRequests({
                     {burmeseHoliday && (
                       <span
                         className="text-[9px] font-bold px-1.5 py-0.5 rounded-md truncate max-w-full block bg-amber-100/80 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 border border-amber-300/80 dark:border-amber-800/80 shadow-2xs"
-                        title={`🇲🇲 Public Holiday: ${burmeseHoliday.nameEn} (${burmeseHoliday.nameMm})`}
+                        title={`Holiday: ${burmeseHoliday.nameEn}${burmeseHoliday.nameMm ? ` (${burmeseHoliday.nameMm})` : ""}`}
                       >
-                        🇲🇲 {burmeseHoliday.nameEn}
+                        {burmeseHoliday.category === "company" ? "★" : "🇲🇲"} {burmeseHoliday.nameEn}
                       </span>
                     )}
 
@@ -3162,7 +3138,7 @@ export default function LeaveRequests({
                             {burmeseHoliday.nameMm}
                           </div>
                           <div className="text-[9px] font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider pt-0.5">
-                            Gazetted Public Holiday
+                            Company Holiday
                           </div>
                         </div>
                       )}
@@ -3241,7 +3217,9 @@ export default function LeaveRequests({
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">{formatDateForDisplay(selectedCalDate)}</h3>
             <span className="text-xs text-slate-500 dark:text-slate-400">{leavesOnSelectedDate.length} on approved leave · Select any date</span>
           </div>
-          {getBurmeseHoliday(selectedCalDate) && <p className="text-sm font-semibold text-amber-700 dark:text-amber-300">Public holiday: {getBurmeseHoliday(selectedCalDate)?.nameEn} · {getBurmeseHoliday(selectedCalDate)?.nameMm}</p>}
+          {getBurmeseHoliday(selectedCalDate) && <p className="text-sm font-semibold text-amber-700 dark:text-amber-300 break-words">Holiday: {getBurmeseHoliday(selectedCalDate)?.nameEn}{getBurmeseHoliday(selectedCalDate)?.nameMm ? ` · ${getBurmeseHoliday(selectedCalDate)?.nameMm}` : ""} · No leave deduction</p>}
+          {isAdmin && <button type="button" disabled={!holidaysReady} onClick={() => { setHolidayEditorDate(selectedCalDate); setHolidayEditorVersion(v => v + 1); setShowHolidaysModal(true); setCalYear(Number(selectedCalDate.slice(0,4))); setCalMonth(Number(selectedCalDate.slice(5,7))-1); setTimeout(() => document.querySelector('[aria-label="Holiday calendar"]')?.scrollIntoView({behavior:"smooth",block:"start"}), 50); }} className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 dark:border-indigo-800 px-3 py-2 text-xs font-semibold text-indigo-700 dark:text-indigo-300 disabled:opacity-50"><CalendarIcon className="w-4 h-4"/>{getBurmeseHoliday(selectedCalDate) ? "Edit this holiday" : "Make this date a holiday"}</button>}
+
           {leavesOnSelectedDate.length === 0 ? <p className="text-sm text-slate-500 dark:text-slate-400">No approved leaves for this date.</p> : (
             <div className="grid gap-2 sm:grid-cols-2">
               {leavesOnSelectedDate.map(req => {
@@ -4105,7 +4083,7 @@ export default function LeaveRequests({
                 </button>
                 <button
                   type="submit"
-                  disabled={editSubmitting}
+                  disabled={editSubmitting || !holidaysReady}
                   className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 disabled:opacity-50 cursor-pointer shadow-xs"
                 >
                   {editSubmitting ? (

@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import { teamService, auth, db, leaveService, adminService, assetService } from "./firebase";
 import { assetIssueService, issueTimestamp } from "./assetIssues";
+import { holidayService } from "./holidayService";
+import { EMPTY_HOLIDAY_OVERRIDES, type HolidayOverrides } from "./data/burmeseHolidays";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import {
   TeamMember,
@@ -29,7 +31,7 @@ import {
   AssetAssignment,
   AssetActivityLog,
   AssetCondition, AssetIssue, AssetIssueInput, AssetIssueStatus,
-  getDaysDifference,
+  getDaysDifference as calculateWorkingDays,
   formatWithDayOfWeek,
   getRentalAlertInfo,
 } from "./types";
@@ -222,6 +224,23 @@ export default function App() {
 
   const currentUserEmail = user?.email?.toLowerCase().trim() || "";
   const isAdmin = ADMIN_EMAILS.some(e => e.toLowerCase().trim() === currentUserEmail);
+  const [holidayRetry, setHolidayRetry] = useState(0);
+  const [holidayState, setHolidayState] = useState<{scope: string; overrides: HolidayOverrides; ready: boolean; error: string | null}>({scope: "", overrides: EMPTY_HOLIDAY_OVERRIDES, ready: false, error: null});
+  const holidayOverrides = holidayState.scope === currentUserEmail ? holidayState.overrides : EMPTY_HOLIDAY_OVERRIDES;
+  const holidaysReady = holidayState.scope === currentUserEmail && holidayState.ready;
+  const holidayError = holidayState.scope === currentUserEmail ? holidayState.error : null;
+  const holidaysRef = useRef({overrides: holidayOverrides, ready: holidaysReady});
+  holidaysRef.current = {overrides: holidayOverrides, ready: holidaysReady};
+  const getDaysDifference = (start: string, end: string) => calculateWorkingDays(start, end, holidayOverrides);
+  useEffect(() => {
+    setHolidayState(prev => ({scope: currentUserEmail, overrides: prev.scope === currentUserEmail ? prev.overrides : EMPTY_HOLIDAY_OVERRIDES, ready: false, error: null}));
+    if (!currentUserEmail) return;
+    return holidayService.subscribe(
+      (overrides, ready) => setHolidayState({scope: currentUserEmail, overrides, ready, error: null}),
+      err => setHolidayState(prev => ({scope: currentUserEmail, overrides: prev.scope === currentUserEmail ? prev.overrides : EMPTY_HOLIDAY_OVERRIDES, ready: false, error: (err as any)?.code === "permission-denied" ? "Holiday calendar access denied. Publish the updated Firestore rules, then retry." : "Unable to load the shared holiday calendar. Check your connection and retry."}))
+    );
+  }, [currentUserEmail, holidayRetry]);
+
   const issueScope = `${currentUserEmail}:${isAdmin ? "admin" : "employee"}`;
   const issues = issueState.scope === issueScope ? issueState.issues : [];
   const loadingIssues = issueState.scope !== issueScope || issueState.loading;
@@ -416,10 +435,10 @@ export default function App() {
               const reqEmail = newReq.requestorEmail?.toLowerCase().trim();
               const myEmail = user?.email?.toLowerCase().trim();
               if (reqEmail !== myEmail) {
-                const daysCount = getDaysDifference(newReq.startDate, newReq.endDate);
                 const isHalfDay = newReq.dayType === "AM" || newReq.dayType === "PM";
-                const totalWeight = isHalfDay ? 0.5 : daysCount;
-                const daysText = `${totalWeight} working ${totalWeight === 1 ? "day" : "days"}`;
+                const daysCount = calculateWorkingDays(newReq.startDate, isHalfDay ? newReq.startDate : newReq.endDate, holidaysRef.current.overrides);
+                const totalWeight = daysCount * (isHalfDay ? 0.5 : 1);
+                const daysText = holidaysRef.current.ready ? `${totalWeight} working ${totalWeight === 1 ? "day" : "days"}` : "calendar syncing";
                 const dateRangeText = newReq.startDate === newReq.endDate
                   ? `on ${formatWithDayOfWeek(newReq.startDate)}`
                   : `from ${formatWithDayOfWeek(newReq.startDate)} to ${formatWithDayOfWeek(newReq.endDate)}`;
@@ -700,8 +719,8 @@ export default function App() {
 
       const daysCount = getDaysDifference(req.startDate, req.endDate);
       const isHalfDay = req.dayType === "AM" || req.dayType === "PM";
-      const totalWeight = isHalfDay ? 0.5 : daysCount;
-      const daysText = `${totalWeight} working ${totalWeight === 1 ? "day" : "days"}`;
+      const totalWeight = daysCount * (isHalfDay ? 0.5 : 1);
+      const daysText = holidaysReady ? `${totalWeight} working ${totalWeight === 1 ? "day" : "days"}` : "calendar syncing";
       const dateRangeText = req.startDate === req.endDate
         ? `on ${formatWithDayOfWeek(req.startDate)}`
         : `from ${formatWithDayOfWeek(req.startDate)} to ${formatWithDayOfWeek(req.endDate)}`;
@@ -729,6 +748,9 @@ export default function App() {
         });
       }
     });
+
+    // Do not raise quota warnings using an unconfirmed calendar.
+    if (!holidaysReady) return list;
 
     // Leave Limits Notifications
     const currentYr = new Date().getFullYear().toString();
@@ -1343,6 +1365,10 @@ export default function App() {
             leaveRequests={leaveRequests}
             loadingLeaves={loadingLeaves}
             adminEmails={ADMIN_EMAILS}
+            holidayOverrides={holidayOverrides}
+            holidaysReady={holidaysReady}
+            holidayError={holidayError}
+            onRetryHolidays={() => setHolidayRetry(n => n + 1)}
           />
         )}
 

@@ -276,7 +276,7 @@ export interface LeaveRequest {
   attachments?: LeaveAttachment[];
 }
 
-import { getBurmeseHoliday } from "./data/burmeseHolidays";
+import { getBurmeseHoliday, isHolidayDate, type HolidayOverrides } from "./data/burmeseHolidays";
 
 export interface AdminUser {
   id: string;
@@ -294,8 +294,8 @@ export function formatWithDayOfWeek(dateStr: string): string {
   return `${dayName}, ${dateStr}`;
 }
 
-export function getDaysDifference(startStr: string, endStr: string): number {
-  if (!startStr || !endStr) return 0;
+export function getDaysDifference(startStr: string, endStr: string, overrides?: HolidayOverrides): number {
+  if (!isHolidayDate(startStr) || !isHolidayDate(endStr)) return 0;
   const sParts = startStr.split("-").map(Number);
   const eParts = endStr.split("-").map(Number);
   if (sParts.length < 3 || eParts.length < 3) return 0;
@@ -313,7 +313,7 @@ export function getDaysDifference(startStr: string, endStr: string): number {
     const mm = String(curDate.getUTCMonth() + 1).padStart(2, "0");
     const dd = String(curDate.getUTCDate()).padStart(2, "0");
     const dateStr = `${yyyy}-${mm}-${dd}`;
-    const isHoliday = !!getBurmeseHoliday(dateStr);
+    const isHoliday = !!getBurmeseHoliday(dateStr, overrides);
 
     if (day !== 0 && day !== 6 && !isHoliday) { // Exclude weekends (0=Sun, 6=Sat) and gazetted public holidays
       count++;
@@ -347,9 +347,10 @@ export function getWorkingDaysInMonth(
   startStr: string,
   endStr: string,
   monthStr: string,
-  dayType?: "Full Day" | "AM" | "PM"
+  dayType?: "Full Day" | "AM" | "PM",
+  overrides?: HolidayOverrides
 ): number {
-  if (!startStr || !endStr || !monthStr) return 0;
+  if (!isHolidayDate(startStr) || !isHolidayDate(endStr) || !monthStr) return 0;
   const sParts = startStr.split("-").map(Number);
   const eParts = endStr.split("-").map(Number);
   if (sParts.length < 3 || eParts.length < 3) return 0;
@@ -372,7 +373,7 @@ export function getWorkingDaysInMonth(
       const day = curDate.getUTCDay();
       const dd = String(curDate.getUTCDate()).padStart(2, "0");
       const dateStr = `${yyyy}-${mm}-${dd}`;
-      const isHoliday = !!getBurmeseHoliday(dateStr);
+      const isHoliday = !!getBurmeseHoliday(dateStr, overrides);
 
       if (day !== 0 && day !== 6 && !isHoliday) {
         count++;
