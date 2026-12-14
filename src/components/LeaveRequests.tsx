@@ -40,6 +40,8 @@ import {
 import { LeavePolicyModal } from "./LeavePolicyModal";
 import { generateCodeBytePolicyPdf } from "../utils/generatePolicyPdf";
 
+type LeaveSection = "summary" | "calendar" | "conflicts" | "balances" | "history" | "statistics" | "all";
+
 interface LeaveRequestsProps {
   user: { email: string; name: string } | null;
   teamMembers: TeamMember[];
@@ -51,6 +53,7 @@ interface LeaveRequestsProps {
   holidaysReady: boolean;
   holidayError: string | null;
   onRetryHolidays: () => void;
+  navigationRequest?: { section: "summary" | "history" | "balances" | "calendar" } | null;
 }
 
 export default function LeaveRequests({ 
@@ -60,7 +63,7 @@ export default function LeaveRequests({
   leaveRequests, 
   loadingLeaves,
   adminEmails = [],
-  holidayOverrides, holidaysReady, holidayError, onRetryHolidays
+  holidayOverrides, holidaysReady, holidayError, onRetryHolidays, navigationRequest
 }: LeaveRequestsProps) {
   const getDaysDifference = (start: string, end: string) => calculateWorkingDays(start, end, holidayOverrides);
   const getBurmeseHoliday = (date: string) => findHoliday(date, holidayOverrides);
@@ -73,6 +76,9 @@ export default function LeaveRequests({
     "samson@code-byte.io",
     "yehtet.zaw@code-byte.io"
   ];
+  const [leaveSection, setLeaveSection] = useState<LeaveSection>(navigationRequest?.section ?? "summary");
+  const sectionNavRef = useRef<HTMLElement>(null);
+  const showSection = (...sections: LeaveSection[]) => leaveSection === "all" || sections.includes(leaveSection);
   const [requests, setRequests] = useState<LeaveRequest[]>(leaveRequests);
   const [loading, setLoading] = useState<boolean>(loadingLeaves);
   const [formOpen, setFormOpen] = useState<boolean>(false);
@@ -349,6 +355,23 @@ export default function LeaveRequests({
   const currentUserEmail = user?.email || "";
   const currentUserName = user?.name || "Requestor";
   const isAdmin = ADMIN_EMAILS.map(e => e.toLowerCase().trim()).includes(currentUserEmail.toLowerCase().trim());
+  useEffect(() => {
+    if (!navigationRequest) return;
+    setLeaveSection(navigationRequest.section);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [navigationRequest]);
+  useEffect(() => {
+    if (!isAdmin && leaveSection === "statistics") setLeaveSection("summary");
+  }, [isAdmin, leaveSection]);
+  useEffect(() => {
+    const nav = sectionNavRef.current;
+    const active = nav?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!nav || !active) return;
+    const outer = nav.getBoundingClientRect();
+    const inner = active.getBoundingClientRect();
+    if (inner.right > outer.right) nav.scrollLeft += inner.right - outer.right + 12;
+    else if (inner.left < outer.left) nav.scrollLeft -= outer.left - inner.left + 12;
+  }, [leaveSection]);
 
   const STORAGE_KEY = "codebyte_fallback_leave_requests";
 
@@ -1489,7 +1512,7 @@ export default function LeaveRequests({
           </button>
           {isAdmin && (
             <button
-              onClick={handleExportCSV}
+              onClick={() => { handleExportCSV(); if (leaveSection !== "all") setLeaveSection("history"); }}
               className="inline-flex items-center justify-center gap-1.5 bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 px-3.5 py-2.5 rounded-xl text-sm font-bold shadow-2xs transition shrink-0 cursor-pointer"
               title="Download Filtered Leave History CSV Spreadsheet"
             >
@@ -1539,18 +1562,20 @@ export default function LeaveRequests({
         </div>
       </div>
 
-      {/* Section shortcuts keep the existing page and every workflow available. */}
-      <nav className="cb-section-nav" aria-label="Leave page sections">
-        <a href="#leave-out-of-office">Out of office</a>
-        <a href="#leave-balances">Leave balances</a>
-        <a href="#leave-coverage">Scheduling conflicts</a>
-        <a href="#team-leave-calendar">Calendar &amp; holidays</a>
-        {isAdmin && <a href="#leave-statistics">Statistics</a>}
-        <a href="#leave-history">History</a>
+      {/* Focused sections keep every workflow mounted; All sections restores the original layout. */}
+      <nav ref={sectionNavRef} className="cb-section-nav cb-leave-tabs" aria-label="Leave page sections">
+        {([ ["summary", "Summary"], ["calendar", "Calendar & holidays"], ["conflicts", "Conflicts"], ["balances", "Balances"], ["history", "History"], ...(isAdmin ? [["statistics", "Statistics"]] : []), ["all", "All sections"] ] as [LeaveSection, string][]).map(([key, label]) => (
+          <button key={key} type="button" aria-pressed={leaveSection === key} onClick={() => {
+            setLeaveSection(key);
+            if (sectionNavRef.current && sectionNavRef.current.getBoundingClientRect().top <= 75) window.scrollTo({top: 0, behavior: "instant"});
+          }}>
+            {label}{key === "history" && isAdmin && requests.some(r => r.status === "Pending") && <span className="cb-tab-count" title="Pending requests">{requests.filter(r => r.status === "Pending").length}</span>}
+          </button>
+        ))}
       </nav>
 
       {/* CodeByte Leave Policy & Guidelines Top Banner */}
-      <div className="cb-policy-banner bg-white dark:bg-slate-900 text-slate-900 dark:text-white p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-4 animate-fade-in relative overflow-hidden">
+      <div hidden={!showSection("summary")} className="cb-policy-banner bg-white dark:bg-slate-900 text-slate-900 dark:text-white p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-4 animate-fade-in relative overflow-hidden">
         <div className="flex items-center gap-3.5 relative z-10">
           <div className="p-2.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-lg shrink-0">
             <FileText className="w-6 h-6" />
@@ -1612,7 +1637,7 @@ export default function LeaveRequests({
       )}
 
       {/* Active User Leave Allowances & Balances Header Card */}
-      {currentUserEmail && renderLeaveQuotaWidget(currentUserEmail, { showTitle: true })}
+      {currentUserEmail && <div hidden={!showSection("summary", "balances")} className="cb-personal-quota">{renderLeaveQuotaWidget(currentUserEmail, { showTitle: true })}</div>}
 
       {(myCasualLeavesWeight >= 5 || myAnnualLeavesWeight >= 8 || myMedicalLeavesWeight >= 20) && (
         <div className="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-500/10 text-amber-800 dark:text-amber-300 p-4 rounded-xl flex items-start gap-3 text-sm animate-fade-in shadow-xs">
@@ -2487,7 +2512,7 @@ export default function LeaveRequests({
       )}
 
       {/* Out of office: today and tomorrow Widget */}
-      <motion.div id="leave-out-of-office" 
+      <motion.div hidden={!showSection("summary")} id="leave-out-of-office" 
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
@@ -2652,7 +2677,7 @@ export default function LeaveRequests({
       </motion.div>
 
       {/* Multi-Year History & Annual Allowance Reset Dashboard Widget */}
-      <div id="leave-balances" className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-6 rounded-2xl shadow-xs space-y-6">
+      <div hidden={!showSection("balances")} id="leave-balances" className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-6 rounded-2xl shadow-xs space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-3">
             <div className="p-2.5 bg-indigo-50 dark:bg-indigo-950/50 rounded-xl text-indigo-600 dark:text-indigo-400">
@@ -2856,7 +2881,7 @@ export default function LeaveRequests({
       </div>
 
       {/* Scheduling conflicts Widget */}
-      <div id="leave-coverage" className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-6 rounded-2xl shadow-xs space-y-5">
+      <div hidden={!showSection("conflicts")} id="leave-coverage" className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-6 rounded-2xl shadow-xs space-y-5">
         <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-3">
             <div className="p-2.5 bg-amber-50 dark:bg-amber-950/50 rounded-xl text-amber-600 dark:text-amber-400">
@@ -2942,6 +2967,7 @@ export default function LeaveRequests({
 
                         <button
                           onClick={() => {
+                            if (leaveSection !== "all") setLeaveSection("calendar");
                             setSelectedCalDate(c.dateStr);
                             const parts = c.dateStr.split("-");
                             if (parts.length === 3) {
@@ -2967,7 +2993,7 @@ export default function LeaveRequests({
       </div>
 
       {/* Section 1: Team Scheduled Leaves Calendar Visualization */}
-      <div id="team-leave-calendar" className="cb-calendar bg-white rounded-2xl border border-slate-200/60 shadow-xs p-6 space-y-6">
+      <div hidden={!showSection("calendar")} id="team-leave-calendar" className="cb-calendar bg-white rounded-2xl border border-slate-200/60 shadow-xs p-6 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-100 relative">
           <div>
             <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
@@ -3246,7 +3272,7 @@ export default function LeaveRequests({
 
       {/* Admin Panel: Employee Leave Statistics (Admin-only Insights) */}
       {isAdmin && (
-        <div id="leave-statistics" className="space-y-4 animate-fade-in bg-white p-6 rounded-2xl border border-slate-200/60 shadow-xs">
+        <div hidden={!showSection("statistics")} id="leave-statistics" className="space-y-4 animate-fade-in bg-white p-6 rounded-2xl border border-slate-200/60 shadow-xs">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-100 pb-4">
             <div className="flex items-center gap-2">
               <Users className="w-5 h-5 text-indigo-600" />
@@ -3481,7 +3507,7 @@ export default function LeaveRequests({
 
 
       {/* Section 2: Team leave history with Dropdown & Tabs */}
-      <div id="leave-history" className="bg-white dark:bg-slate-900/90 p-6 rounded-2xl border border-slate-200/60 dark:border-slate-800 shadow-xs space-y-6">
+      <div hidden={!showSection("history")} id="leave-history" className="bg-white dark:bg-slate-900/90 p-6 rounded-2xl border border-slate-200/60 dark:border-slate-800 shadow-xs space-y-6">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
           <div>
             <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">

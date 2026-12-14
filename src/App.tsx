@@ -16,6 +16,7 @@ import {
   Bell,
   Briefcase,
   Laptop,
+  PanelLeftClose, PanelLeftOpen,
   Settings as SettingsIcon
 } from "lucide-react";
 import { teamService, auth, db, leaveService, adminService, assetService } from "./firebase";
@@ -92,6 +93,16 @@ export default function App() {
 
   // Navigation & View State
   const [currentView, setCurrentView] = useState<ViewType>("leave-requests");
+  const [sidebarCompact, setSidebarCompact] = useState(() => {
+    try { return localStorage.getItem("codebyte_sidebar_compact") === "true"; } catch { return false; }
+  });
+  const [leaveNavigation, setLeaveNavigation] = useState<{ section: "summary" | "history" | "balances" | "calendar" } | null>(null);
+  useEffect(() => {
+    try { localStorage.setItem("codebyte_sidebar_compact", String(sidebarCompact)); } catch { /* preference only */ }
+  }, [sidebarCompact]);
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [currentView]);
   const [focusedAssetId, setFocusedAssetId] = useState<string | null>(null);
   const [focusedIssueId, setFocusedIssueId] = useState<string | null>(null);
   const [focusedMemberId, setFocusedMemberId] = useState<string | null>(null);
@@ -556,6 +567,7 @@ export default function App() {
     setUser(null);
     localStorage.removeItem("codebyte_auth_user");
     setCurrentView("leave-requests");
+    setLeaveNavigation(null);
     setIsSidebarOpen(false);
   };
 
@@ -917,7 +929,7 @@ export default function App() {
         <div className={`
           cb-notification-panel fixed z-[61] bg-white dark:bg-[#0f111a] border border-slate-200/80 dark:border-white/10 rounded-2xl shadow-xl overflow-hidden animate-fade-in max-h-[480px] flex flex-col
           ${isNotificationFromSidebar
-            ? "left-4 lg:left-[272px] top-20 lg:top-[120px] w-[calc(100vw-32px)] sm:w-96"
+            ? "cb-notification-from-sidebar left-4 top-20 w-[calc(100vw-32px)] sm:w-96"
             : "right-4 top-16 w-[calc(100vw-32px)] sm:w-96"
           }
         `}>
@@ -1072,6 +1084,9 @@ export default function App() {
                         setFocusedAssetId(null);
                         setFocusedIssueId(n.issueId);
                       }
+                      if (n.linkView === "leave-requests") {
+                        setLeaveNavigation({ section: n.type === "leave_pending" ? "history" : n.id.startsWith("leave-warning-") ? "balances" : "summary" });
+                      }
                       setCurrentView(n.linkView);
                       setIsSidebarOpen(false);
                     }}
@@ -1120,7 +1135,7 @@ export default function App() {
   }
 
   return (
-    <div className="cb-shell min-h-dvh bg-[#F8F9FA] dark:bg-[#0a0b10] flex text-slate-900 dark:text-slate-100 font-sans antialiased">
+    <div className={`cb-shell ${sidebarCompact ? "cb-shell-compact" : ""} min-h-dvh bg-[#F8F9FA] dark:bg-[#0a0b10] flex text-slate-900 dark:text-slate-100 font-sans antialiased`}>
       {/* Root-level Notification Dropdown */}
       {renderNotificationDropdown()}
 
@@ -1163,7 +1178,7 @@ export default function App() {
         <div className="cb-sidebar-content space-y-6">
           {/* Logo container */}
           <div className="cb-brand pb-3 flex items-center justify-between">
-            <div>
+            <div className="cb-brand-lockup">
               <Logo className="h-8" />
               <p className="cb-brand-caption text-xs text-slate-500 dark:text-slate-400 mt-1">
                 Employee Workspace
@@ -1181,7 +1196,7 @@ export default function App() {
 
           {/* Connection Status and Notification Bell */}
           <div className="cb-connection flex items-center justify-between gap-2 px-3 py-2">
-            <div className="flex items-center gap-1.5 text-xs font-semibold">
+            <div className="cb-connection-state flex items-center gap-1.5 text-xs font-semibold" title={isLive ? "Connected" : "Offline"}>
               {isLive ? (
                 <>
                   <Wifi className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -1204,9 +1219,12 @@ export default function App() {
             {/* 1. Leave Requests */}
             <button
               onClick={() => {
+                if (currentView !== "leave-requests") setLeaveNavigation(null);
                 setCurrentView("leave-requests");
                 setIsSidebarOpen(false);
               }}
+              aria-label={"Leave Requests"}
+              title={"Leave Requests"}
               aria-current={currentView === "leave-requests" ? "page" : undefined}
               className={`cb-nav-link w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
                 currentView === "leave-requests"
@@ -1231,6 +1249,8 @@ export default function App() {
                 setCurrentView("team-management");
                 setIsSidebarOpen(false);
               }}
+              aria-label={"Employees"}
+              title={"Employees"}
               aria-current={currentView === "team-management" ? "page" : undefined}
               className={`cb-nav-link w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
                 currentView === "team-management"
@@ -1248,6 +1268,8 @@ export default function App() {
                 setCurrentView("company-assets");
                 setIsSidebarOpen(false);
               }}
+              aria-label={isAdmin ? "Company Assets" : "My Equipment"}
+              title={isAdmin ? "Company Assets" : "My Equipment"}
               aria-current={currentView === "company-assets" ? "page" : undefined}
               className={`cb-nav-link w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
                 currentView === "company-assets"
@@ -1287,6 +1309,8 @@ export default function App() {
                 setCurrentView("settings");
                 setIsSidebarOpen(false);
               }}
+              aria-label={"Settings"}
+              title={"Settings"}
               aria-current={currentView === "settings" ? "page" : undefined}
               className={`cb-nav-link w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
                 currentView === "settings"
@@ -1306,7 +1330,7 @@ export default function App() {
             <div className="w-9 h-9 rounded-full bg-slate-900 dark:bg-indigo-600 text-white font-bold flex items-center justify-center tracking-wide text-xs shrink-0">
               {user.name.substring(0, 2).toUpperCase()}
             </div>
-            <div className="min-w-0 flex-1">
+            <div className="cb-account-text min-w-0 flex-1">
               <p className="text-xs font-bold text-slate-950 dark:text-white truncate">{user.name}</p>
               <p className="text-[10px] text-slate-400 dark:text-slate-500 font-mono truncate">{user.email}</p>
             </div>
@@ -1346,7 +1370,9 @@ export default function App() {
             </motion.button>
             <button
               onClick={handleLogout}
-              className="flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 border border-transparent hover:border-rose-100 dark:hover:border-rose-900/30 transition cursor-pointer"
+              aria-label="Sign out"
+              title="Sign out"
+              className="cb-signout flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 border border-transparent hover:border-rose-100 dark:hover:border-rose-900/30 transition cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
               <span>Sign Out</span>
@@ -1359,7 +1385,10 @@ export default function App() {
       <main id="cb-main" className="cb-main flex-1 flex flex-col min-w-0 lg:pt-0 pt-16">
         <header className="cb-desktop-header hidden lg:flex items-center justify-between gap-4" aria-label="Workspace context">
           <div className="flex min-w-0 items-center gap-2 text-sm">
-            <span className="text-slate-500 dark:text-slate-400">Workspace</span>
+            <button type="button" className="cb-rail-toggle" onClick={() => setSidebarCompact(v => !v)} aria-label={sidebarCompact ? "Expand sidebar" : "Collapse sidebar"} aria-controls="cb-sidebar" aria-expanded={!sidebarCompact} title={sidebarCompact ? "Expand sidebar" : "Collapse sidebar"}>
+              {sidebarCompact ? <PanelLeftOpen size={18}/> : <PanelLeftClose size={18}/>}
+            </button>
+            <span className="cb-breadcrumb-root text-slate-500 dark:text-slate-400">Workspace</span>
             <span aria-hidden="true" className="text-slate-400">/</span>
             <span className="font-medium truncate">{currentView === "leave-requests" ? "Leave Requests" : currentView === "team-management" ? "Employees" : currentView === "company-assets" ? (isAdmin ? "Company Assets" : "My Equipment") : "Settings"}</span>
           </div>
@@ -1377,6 +1406,7 @@ export default function App() {
             holidaysReady={holidaysReady}
             holidayError={holidayError}
             onRetryHolidays={() => setHolidayRetry(n => n + 1)}
+            navigationRequest={leaveNavigation}
           />
         )}
 
@@ -1449,6 +1479,21 @@ export default function App() {
           />
         )}
       </main>
+
+      {/* Direct mobile navigation; the original drawer retains account and connection controls. */}
+      <nav className="cb-mobile-nav lg:hidden" aria-label="Quick navigation">
+        {([ ["leave-requests", "Leave", Calendar], ["team-management", "Employees", Users], ["company-assets", isAdmin ? "Assets" : "Equipment", Laptop], ["settings", "Settings", SettingsIcon] ] as const).map(([view, label, Icon]) => (
+          <button key={view} type="button" aria-current={currentView === view ? "page" : undefined} onClick={() => {
+            if (view === "leave-requests" && currentView !== view) setLeaveNavigation(null);
+            setCurrentView(view);
+            setIsSidebarOpen(false);
+            setIsNotificationOpen(false);
+          }}>
+            <span className="cb-mobile-nav-icon"><Icon size={21}/>{isAdmin && view === "leave-requests" && leaveRequests.some(r => r.status === "Pending") && <span className="cb-mobile-nav-dot" aria-label="Pending leave requests"/>}</span>
+            <span>{label}</span>
+          </button>
+        ))}
+      </nav>
 
       {/* Floating Toast Notifications */}
       <div className="cb-toasts fixed bottom-4 sm:bottom-5 right-4 sm:right-5 left-4 sm:left-auto z-[9999] flex flex-col gap-2.5 max-w-sm pointer-events-none" aria-live="polite">
