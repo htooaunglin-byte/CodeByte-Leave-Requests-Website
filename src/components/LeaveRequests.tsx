@@ -1013,12 +1013,12 @@ export default function LeaveRequests({
     const medicalPct = Math.min(100, (bal.medicalUsed / 24) * 100);
 
     return (
-      <div className="bg-white dark:bg-slate-900/90 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-xs space-y-3">
+      <div className="cb-quota bg-white dark:bg-slate-900/90 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-xs space-y-3">
         {options?.showTitle !== false && (
           <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200 border-b border-slate-100 dark:border-slate-800/60 pb-2">
             <span className="flex items-center gap-1.5">
               <Info className="w-4 h-4 text-indigo-500 shrink-0" />
-              {nameLabel === "Your" ? "Your Leave Allowances & Annual Balances" : `${nameLabel}'s Leave Allowances & Annual Balances`}
+              {nameLabel === "Your" ? "Your leave balances" : `${nameLabel}'s leave balances`}
             </span>
             <span className="text-[10px] text-slate-400 font-mono font-medium">
               Year {now.getFullYear()}
@@ -1455,27 +1455,26 @@ export default function LeaveRequests({
   const leavesOnSelectedDate = getApprovedLeavesForDate(selectedCalDate);
 
   return (
-    <div className="cb-page min-w-0 p-4 sm:p-6 xl:p-8 space-y-5 sm:space-y-6 flex-1 max-w-7xl mx-auto w-full">
+    <div className="cb-page cb-leave-page min-w-0 p-4 sm:p-6 xl:p-8 space-y-5 sm:space-y-6 flex-1 max-w-7xl mx-auto w-full">
       {!holidaysReady && <div role="status" className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-3 text-sm text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
         <span>{holidayError || "Synchronizing the company holiday calendar…"} Leave counts are provisional; new leave submissions, edits and approvals are paused.</span>
         <button type="button" className="rounded-lg border border-amber-300 dark:border-amber-700 px-3 py-1.5 font-semibold text-xs" onClick={onRetryHolidays}>Retry calendar</button>
       </div>}
       {/* Header section */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="cb-page-heading flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight flex flex-wrap items-center gap-2.5">
-            <CalendarIcon className="w-7 h-7 text-slate-900" />
-            Leave Requests Portal
+            Leave Requests
             <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-extrabold uppercase tracking-wider border ${
               isAdmin 
                 ? "bg-amber-100 text-amber-800 border-amber-200" 
                 : "bg-slate-100 text-slate-700 border-slate-200"
             }`}>
-              {isAdmin ? "Admin Mode" : "Member Mode"}
+              {isAdmin ? "Admin" : "Member"}
             </span>
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Request time-off, monitor scheduled leaves on the team calendar, and check historical logs.
+            Request leave, check team availability and review leave history.
           </p>
         </div>
         <div className="cb-page-actions flex flex-wrap items-center gap-2.5">
@@ -1540,29 +1539,39 @@ export default function LeaveRequests({
         </div>
       </div>
 
+      {/* Section shortcuts keep the existing page and every workflow available. */}
+      <nav className="cb-section-nav" aria-label="Leave page sections">
+        <a href="#leave-out-of-office">Out of office</a>
+        <a href="#leave-balances">Leave balances</a>
+        <a href="#leave-coverage">Scheduling conflicts</a>
+        <a href="#team-leave-calendar">Calendar &amp; holidays</a>
+        {isAdmin && <a href="#leave-statistics">Statistics</a>}
+        <a href="#leave-history">History</a>
+      </nav>
+
       {/* CodeByte Leave Policy & Guidelines Top Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-4 sm:p-5 rounded-2xl shadow-md border border-indigo-900/50 flex flex-wrap items-center justify-between gap-4 animate-fade-in relative overflow-hidden">
+      <div className="cb-policy-banner bg-white dark:bg-slate-900 text-slate-900 dark:text-white p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-4 animate-fade-in relative overflow-hidden">
         <div className="flex items-center gap-3.5 relative z-10">
-          <div className="p-3 bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 rounded-xl shrink-0 shadow-inner">
+          <div className="p-2.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-lg shrink-0">
             <FileText className="w-6 h-6" />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="font-extrabold text-base sm:text-lg text-white tracking-tight">
+              <h3 className="font-semibold text-base text-slate-900 dark:text-white tracking-tight">
                 CodeByte Employee Attendance, Working Hours & Leave Policy
               </h3>
-              <span className="text-[10px] font-mono font-bold bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 px-2 py-0.5 rounded-full">
+              <span className="text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded-md">
                 Doc ID: Cod/POL/01
               </span>
             </div>
-            <p className="text-xs text-slate-300 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span>⏰ Working Hours: <strong>9:00 AM – 5:00 PM (Mon–Fri)</strong></span>
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span>Working Hours: <strong>9:00 AM – 5:00 PM (Mon–Fri)</strong></span>
               <span>•</span>
-              <span>🏖️ Annual: <strong>10 Days</strong></span>
+              <span>Annual: <strong>10 Days</strong></span>
               <span>•</span>
-              <span>⚡ Casual: <strong>6 Days</strong></span>
+              <span>Casual: <strong>6 Days</strong></span>
               <span>•</span>
-              <span>🩺 Medical: <strong>24 Days</strong></span>
+              <span>Medical: <strong>24 Days</strong></span>
             </p>
           </div>
         </div>
@@ -1570,15 +1579,15 @@ export default function LeaveRequests({
         <div className="flex items-center gap-2.5 relative z-10 w-full sm:w-auto justify-end">
           <button
             onClick={() => setIsPolicyModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl text-xs font-bold transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold transition cursor-pointer"
           >
-            <Info className="w-4 h-4 text-indigo-300" />
+            <Info className="w-4 h-4 text-slate-500 dark:text-slate-400" />
             <span>Read Full Policy</span>
           </button>
 
           <button
             onClick={() => generateCodeBytePolicyPdf()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 cb-primary bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-bold transition shadow-xs cursor-pointer"
             title="Download PDF Document"
           >
             <Download className="w-4 h-4" />
@@ -1634,11 +1643,11 @@ export default function LeaveRequests({
         >
           <div className="flex items-start gap-4">
             <div className="p-3 bg-emerald-500/10 dark:bg-emerald-500/20 rounded-xl text-emerald-600 dark:text-emerald-400 shrink-0">
-              <Send className="w-6 h-6 animate-pulse" />
+              <Send className="w-6 h-6" />
             </div>
             <div className="space-y-1">
               <h2 className="text-lg font-extrabold text-slate-900 dark:text-white tracking-tight">
-                Leave Request Sent Successfully!
+                Leave request sent
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 All relevant administrators have been instantly notified via our Gmail integration.
@@ -2477,8 +2486,8 @@ export default function LeaveRequests({
         </div>
       )}
 
-      {/* Who is Not in Office Today & Tomorrow Widget */}
-      <motion.div 
+      {/* Out of office: today and tomorrow Widget */}
+      <motion.div id="leave-out-of-office" 
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
@@ -2491,7 +2500,7 @@ export default function LeaveRequests({
               {(() => {
                 const dayOfWeek = new Date().getDay();
                 const isFridayOrWeekend = dayOfWeek === 5 || dayOfWeek === 6 || dayOfWeek === 0;
-                return isFridayOrWeekend ? "Who is Not in Office Today & Monday" : "Who is Not in Office Today & Tomorrow";
+                return isFridayOrWeekend ? "Out of office: today and Monday" : "Out of office: today and tomorrow";
               })()}
             </h2>
             <p className="text-xs text-slate-500">
@@ -2643,7 +2652,7 @@ export default function LeaveRequests({
       </motion.div>
 
       {/* Multi-Year History & Annual Allowance Reset Dashboard Widget */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-6 rounded-2xl shadow-xs space-y-6">
+      <div id="leave-balances" className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-6 rounded-2xl shadow-xs space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-3">
             <div className="p-2.5 bg-indigo-50 dark:bg-indigo-950/50 rounded-xl text-indigo-600 dark:text-indigo-400">
@@ -2651,7 +2660,7 @@ export default function LeaveRequests({
             </div>
             <div>
               <h2 className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-                Annual Leave Policy & Multi-Year Selector
+                Leave balances by year
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 View leave balances, allowances, and history across multiple calendar years.
@@ -2846,8 +2855,8 @@ export default function LeaveRequests({
         )}
       </div>
 
-      {/* Team Coverage & Overlap Warning Detector Widget */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-6 rounded-2xl shadow-xs space-y-5">
+      {/* Scheduling conflicts Widget */}
+      <div id="leave-coverage" className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-6 rounded-2xl shadow-xs space-y-5">
         <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-3">
             <div className="p-2.5 bg-amber-50 dark:bg-amber-950/50 rounded-xl text-amber-600 dark:text-amber-400">
@@ -2855,10 +2864,10 @@ export default function LeaveRequests({
             </div>
             <div>
               <h2 className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-                Team Coverage & Overlap Warning Detector
+                Scheduling conflicts
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Monitors concurrent team absences to prevent staffing bottlenecks and schedule overlaps.
+                Check overlapping absences and team coverage.
               </p>
             </div>
           </div>
@@ -3237,7 +3246,7 @@ export default function LeaveRequests({
 
       {/* Admin Panel: Employee Leave Statistics (Admin-only Insights) */}
       {isAdmin && (
-        <div className="space-y-4 animate-fade-in bg-white p-6 rounded-2xl border border-slate-200/60 shadow-xs">
+        <div id="leave-statistics" className="space-y-4 animate-fade-in bg-white p-6 rounded-2xl border border-slate-200/60 shadow-xs">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-100 pb-4">
             <div className="flex items-center gap-2">
               <Users className="w-5 h-5 text-indigo-600" />
@@ -3471,13 +3480,13 @@ export default function LeaveRequests({
 
 
 
-      {/* Section 2: Team Leave History Explorer with Dropdown & Tabs */}
-      <div className="bg-white dark:bg-slate-900/90 p-6 rounded-2xl border border-slate-200/60 dark:border-slate-800 shadow-xs space-y-6">
+      {/* Section 2: Team leave history with Dropdown & Tabs */}
+      <div id="leave-history" className="bg-white dark:bg-slate-900/90 p-6 rounded-2xl border border-slate-200/60 dark:border-slate-800 shadow-xs space-y-6">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
           <div>
             <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
               <Users className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-              {isAdmin ? "Team Leave History Explorer" : "My Leave History Explorer"}
+              {isAdmin ? "Team leave history" : "My leave history"}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {isAdmin ? "Select an employee, apply filters, and export leave history to spreadsheet." : "Review and track your historical leave requests."}

@@ -424,7 +424,7 @@ export default function CompanyAssets({
 
   return (
     <div className="cb-page cb-assets-page min-w-0 p-4 sm:p-6 xl:p-8 space-y-5 sm:space-y-6 flex-1 max-w-7xl mx-auto w-full">
-      <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <header className="cb-page-heading flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">{isAdmin ? "Company Assets" : "My Equipment"}</h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{isAdmin ? "Equipment, assignments and maintenance — all in one place." : "Your assigned equipment and any problems you have reported."}</p>
@@ -440,7 +440,7 @@ export default function CompanyAssets({
       </>}
 
       {isAdmin && section === "inventory" && <>
-        <section className="grid grid-cols-2 xl:grid-cols-4 gap-2.5" aria-label="Inventory summary">
+        <section className="cb-inventory-summary grid grid-cols-2 xl:grid-cols-4 gap-2.5" aria-label="Inventory summary">
           {([['all','Total assets',visibleAssets.length],['Available','Ready to assign',visibleAssets.filter(readyToAssign).length],['Assigned','Assigned',visibleAssets.filter(a => a.status === 'Assigned').length],['Under Maintenance','Maintenance / hold',visibleAssets.filter(a => a.status === 'Under Maintenance' || (a.status === 'Available' && !readyToAssign(a))).length]] as const).map(([value,label,count]) => <button key={value} type="button" aria-pressed={statusFilter === value} onClick={() => {resetFilters(); setStatusFilter(value);}} className={`min-w-0 text-left rounded-xl border p-3 sm:p-4 bg-white dark:bg-slate-900 ${statusFilter === value ? "border-indigo-400 dark:border-indigo-500 ring-1 ring-indigo-300 dark:ring-indigo-700" : "border-slate-200 dark:border-slate-800"}`}><span className="block text-xs font-medium text-slate-500 dark:text-slate-400">{label}</span><span className="block mt-1 text-2xl sm:text-3xl tabular-nums font-bold">{loadingAssets ? '—' : count}</span></button>)}
         </section>
         {(rentalAlerts.length > 0 || deactivatedEmployeeAssets.length > 0) && <details className="cb-equipment-alert rounded-xl border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/30 p-3 sm:p-4"><summary className="cursor-pointer font-semibold text-sm text-amber-900 dark:text-amber-200">{rentalAlerts.length + deactivatedEmployeeAssets.length} inventory alerts · View details</summary><div className="mt-3 space-y-2 text-xs">{rentalAlerts.map(a => <button type="button" className="block text-left underline" key={`rental-${a.id}`} onClick={() => openDetails(a.id)}>{a.assetCode} · {a.assetName} · {getRentalAlertInfo(a).label}</button>)}{deactivatedEmployeeAssets.map(a => <button type="button" className="block text-left underline" key={`former-${a.id}`} onClick={() => openDetails(a.id)}>{a.assetCode} · Held by former/deactivated employee: {a.assignedEmployeeName || 'Unknown'}</button>)}</div></details>}

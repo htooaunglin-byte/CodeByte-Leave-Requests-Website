@@ -883,7 +883,7 @@ export default function App() {
             setIsNotificationFromSidebar(isSidebar);
           }}
           className="relative p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition focus:outline-none cursor-pointer"
-          title="Notifications & Absence Radar"
+          title="Notifications and upcoming absences"
           aria-label={`Notifications (${unreadCount} unread)`}
           aria-expanded={isNotificationOpen && isNotificationFromSidebar === isSidebar}
         >
@@ -924,7 +924,7 @@ export default function App() {
           <div className="px-4.5 py-3 border-b border-slate-100 dark:border-white/5 flex items-center justify-between bg-white dark:bg-[#141624]">
             <div className="flex items-center gap-1.5">
               <Bell className="w-4 h-4 text-slate-800 dark:text-slate-200" />
-              <span className="font-bold text-sm text-slate-900 dark:text-slate-100">Leave Radar & Alerts</span>
+              <span className="font-bold text-sm text-slate-900 dark:text-slate-100">Notifications</span>
               {unreadCount > 0 && (
                 <span className="text-[10px] bg-rose-100 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300 font-extrabold px-1.5 py-0.5 rounded-full">
                   {unreadCount} new
@@ -976,7 +976,7 @@ export default function App() {
                   <div>
                     <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-100/50 dark:border-white/5">
                       <span className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5 flex-wrap">
-                        <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+                        <span className="w-2 h-2 rounded-full bg-rose-500"></span>
                         Not in Office Today
                         <span className="text-[9px] font-semibold text-slate-400 dark:text-slate-500 normal-case bg-slate-100/80 dark:bg-slate-800/85 px-1.5 py-0.5 rounded-md font-mono">
                           {formatDateWithDayOfWeek(todayStr)}
@@ -1081,7 +1081,7 @@ export default function App() {
                       {n.type === "asset_issue" ? (
                         <div className="p-1.5 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 rounded-lg"><AlertTriangle className="w-4 h-4" /></div>
                       ) : n.type === "leave_pending" ? (
-                        <div className="p-1.5 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 rounded-lg animate-pulse">
+                        <div className="p-1.5 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 rounded-lg">
                           <Clock className="w-4 h-4" />
                         </div>
                       ) : (
@@ -1128,8 +1128,8 @@ export default function App() {
       <div className="cb-mobile-header lg:hidden fixed top-0 inset-x-0 h-16 bg-white dark:bg-[#0d0f17] border-b border-slate-200 dark:border-white/10 flex items-center justify-between px-4 z-40 shadow-xs">
         <div className="flex items-center gap-2 min-w-0">
           <Logo className="h-7 shrink-0" />
-          <span className="hidden min-[380px]:inline text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/50">
-            Team Portal
+          <span className="cb-mobile-label hidden min-[380px]:inline text-xs text-slate-500 dark:text-slate-400">
+            Workspace
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -1160,12 +1160,12 @@ export default function App() {
           isSidebarOpen ? "translate-x-0 shadow-2xl" : "cb-sidebar-closed -translate-x-full lg:translate-x-0"
         }`}
       >
-        <div className="space-y-6">
+        <div className="cb-sidebar-content space-y-6">
           {/* Logo container */}
-          <div className="pb-3 border-b border-slate-100 dark:border-white/5 flex items-center justify-between">
+          <div className="cb-brand pb-3 flex items-center justify-between">
             <div>
               <Logo className="h-8" />
-              <p className="text-[10px] text-slate-400 dark:text-slate-500 font-bold uppercase tracking-widest mt-1">
+              <p className="cb-brand-caption text-xs text-slate-500 dark:text-slate-400 mt-1">
                 Employee Workspace
               </p>
             </div>
@@ -1180,11 +1180,11 @@ export default function App() {
           </div>
 
           {/* Connection Status and Notification Bell */}
-          <div className="flex items-center justify-between gap-2 px-3 py-2 bg-slate-50 dark:bg-[#141624] border border-slate-150/60 dark:border-white/5 rounded-2xl">
+          <div className="cb-connection flex items-center justify-between gap-2 px-3 py-2">
             <div className="flex items-center gap-1.5 text-xs font-semibold">
               {isLive ? (
                 <>
-                  <Wifi className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 animate-pulse shrink-0" />
+                  <Wifi className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span className="text-slate-700 dark:text-slate-200 font-extrabold">Connected</span>
                 </>
               ) : (
@@ -1199,7 +1199,7 @@ export default function App() {
           </div>
 
           {/* Navigation Links */}
-          <nav aria-label="Main navigation" className="space-y-1.5">
+          <nav aria-label="Main navigation" className="cb-navigation space-y-1.5">
             <p className="px-3.5 pb-1 text-[10px] font-bold uppercase tracking-widest text-slate-500">Workspace</p>
             {/* 1. Leave Requests */}
             <button
@@ -1219,7 +1219,7 @@ export default function App() {
                 <span>Leave Requests</span>
               </div>
               {isAdmin && leaveRequests.filter(r => r.status === "Pending").length > 0 && (
-                <span className="bg-amber-500 text-white text-[10px] font-mono font-black px-2 py-0.5 rounded-full animate-pulse shadow-2xs">
+                <span className="cb-nav-count bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 text-xs font-semibold px-1.5 py-0.5 rounded-md">
                   {leaveRequests.filter(r => r.status === "Pending").length} Pending
                 </span>
               )}
@@ -1239,7 +1239,7 @@ export default function App() {
               }`}
             >
               <Users className="w-4.5 h-4.5" />
-              <span>Team Management</span>
+              <span>Employees</span>
             </button>
 
             {/* 3. Company Assets */}
@@ -1261,7 +1261,7 @@ export default function App() {
               </div>
               {(() => {
                 const reportCount = issues.filter(i => i.status === "Reported").length;
-                if (isAdmin && reportCount) return <span className="bg-rose-600 text-white text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0">{reportCount} new</span>;
+                if (isAdmin && reportCount) return <span className="cb-nav-count bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 text-xs font-semibold px-1.5 py-0.5 rounded-md shrink-0">{reportCount} new</span>;
                 const alertCount = assets.filter((a) => {
                   const info = getRentalAlertInfo(a);
                   return (
@@ -1272,7 +1272,7 @@ export default function App() {
                 }).length;
                 if (isAdmin && alertCount > 0) {
                   return (
-                    <span className="bg-amber-500 text-white text-[10px] font-mono font-black px-2 py-0.5 rounded-full shadow-2xs">
+                    <span className="cb-nav-count bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 text-xs font-semibold px-1.5 py-0.5 rounded-md">
                       {alertCount} Due
                     </span>
                   );
@@ -1301,7 +1301,7 @@ export default function App() {
         </div>
 
         {/* PROFILE CARD & LOGOUT */}
-        <div className="pt-4 border-t border-slate-100 dark:border-white/5 flex flex-col gap-3">
+        <div className="cb-account pt-4 border-t border-slate-100 dark:border-white/5 flex flex-col gap-3">
           <div className="flex items-center gap-2.5 px-1">
             <div className="w-9 h-9 rounded-full bg-slate-900 dark:bg-indigo-600 text-white font-bold flex items-center justify-center tracking-wide text-xs shrink-0">
               {user.name.substring(0, 2).toUpperCase()}
@@ -1337,7 +1337,7 @@ export default function App() {
                   className="flex items-center justify-center"
                 >
                   {isDarkMode ? (
-                    <Sun className="w-4 h-4 text-amber-500 animate-pulse" />
+                    <Sun className="w-4 h-4 text-amber-500" />
                   ) : (
                     <Moon className="w-4 h-4 text-slate-600" />
                   )}
@@ -1357,6 +1357,14 @@ export default function App() {
 
       {/* RIGHT MAIN WINDOW */}
       <main id="cb-main" className="cb-main flex-1 flex flex-col min-w-0 lg:pt-0 pt-16">
+        <header className="cb-desktop-header hidden lg:flex items-center justify-between gap-4" aria-label="Workspace context">
+          <div className="flex min-w-0 items-center gap-2 text-sm">
+            <span className="text-slate-500 dark:text-slate-400">Workspace</span>
+            <span aria-hidden="true" className="text-slate-400">/</span>
+            <span className="font-medium truncate">{currentView === "leave-requests" ? "Leave Requests" : currentView === "team-management" ? "Employees" : currentView === "company-assets" ? (isAdmin ? "Company Assets" : "My Equipment") : "Settings"}</span>
+          </div>
+          <span className="cb-role-label shrink-0 text-xs">{isAdmin ? "Administrator" : "Employee"}</span>
+        </header>
         {currentView === "leave-requests" && (
           <LeaveRequests
             user={user}

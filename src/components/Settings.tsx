@@ -11,7 +11,6 @@ import {
   Info, 
   Loader2, 
   Mail, 
-  Settings as SettingsIcon,
   CheckCircle2,
   AlertCircle,
   Sun,
@@ -142,10 +141,9 @@ export default function Settings({
   return (
     <div className="cb-page min-w-0 w-full p-4 sm:p-6 xl:p-8 space-y-5 sm:space-y-6 flex-1 max-w-7xl mx-auto animate-fade-in text-slate-950 dark:text-slate-100">
       {/* Header section */}
-      <div>
+      <div className="cb-page-heading">
         <h1 className="text-2xl md:text-3xl font-black text-slate-950 dark:text-white tracking-tight flex items-center gap-2.5">
-          <SettingsIcon className="w-7 h-7 text-slate-950 dark:text-white" />
-          {isAdmin ? "System Settings" : "Preferences"}
+          {isAdmin ? "Settings" : "Preferences"}
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
           {isAdmin 
@@ -370,7 +368,7 @@ export default function Settings({
 
                 {/* Live Status indicator */}
                 <div className="pt-3 border-t-2 border-indigo-200 dark:border-indigo-500/15 flex items-center gap-2.5">
-                  <div className={`w-2.5 h-2.5 rounded-full ${isLive ? "bg-emerald-600 animate-pulse" : "bg-slate-650"}`} />
+                  <div className={`w-2.5 h-2.5 rounded-full ${isLive ? "bg-emerald-600" : "bg-slate-650"}`} />
                   <span className="font-extrabold text-indigo-950 dark:text-slate-300 text-xs">
                     {isLive ? "Live Sync Active" : "Offline Sandbox Fallback"}
                   </span>

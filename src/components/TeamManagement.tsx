@@ -355,9 +355,9 @@ export default function TeamManagement({
   return (
     <div className="cb-page cb-team-page min-w-0 p-4 sm:p-6 xl:p-8 space-y-5 sm:space-y-6 flex-1 max-w-7xl mx-auto w-full">
       {/* Header section */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="cb-page-heading flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">Team Management</h1>
+          <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">Employees</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             {isAdmin ? "Manage employees and their assigned equipment." : "Find your colleagues and view your own assigned equipment."}
           </p>
