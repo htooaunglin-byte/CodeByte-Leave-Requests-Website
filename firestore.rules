@@ -32,6 +32,16 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    // Directory grouping is organizational metadata, separate from accounts and permissions.
+    match /team_settings/groups {
+      allow read: if isSignedIn();
+      allow create, update: if isAdmin() &&
+        request.resource.data.keys().hasAll(['groups', 'assignments']) &&
+        request.resource.data.keys().hasOnly(['groups', 'assignments']) &&
+        request.resource.data.groups is list && request.resource.data.groups.size() <= 200 &&
+        request.resource.data.assignments is map && request.resource.data.assignments.size() <= 2000;
+    }
+
     // 2. Leave Requests (/leave_requests/{requestId})
     match /leave_requests/{requestId} {
       allow read: if isSignedIn();

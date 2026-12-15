@@ -1,0 +1,94 @@
+// Employee directory organization only. Neither groups nor ranks grant access.
+export interface EmployeeGroup { id: string; name: string }
+export interface EmployeeGrouping {
+  groups: EmployeeGroup[];
+  assignments: Record<string, string>;
+}
+export const emptyEmployeeGrouping = (): EmployeeGrouping => ({ groups: [], assignments: {} });
+
+// Only the three designated leaders are fixed in the employee directory.
+const leadershipEmails = ["samson@code-byte.io", "ju.zaw@code-byte.io", "yehtet.zaw@code-byte.io"];
+export function directoryLeadershipRank(member: { email?: string }): number {
+  const index = leadershipEmails.indexOf((member.email || "").trim().toLowerCase());
+  return index === -1 ? 100 : index + 1;
+}
+export function directoryGroupId(member: { id: string; email?: string }, grouping: EmployeeGrouping): string | null {
+  if (directoryLeadershipRank(member) <= 3) return null;
+  const id = Object.hasOwn(grouping.assignments, member.id) ? grouping.assignments[member.id] : undefined;
+  return grouping.groups.some(group => group.id === id) ? id! : null;
+}
+export function directorySection(member: { id: string; email?: string }, grouping: EmployeeGrouping): string {
+  if (directoryLeadershipRank(member) <= 3) return "leadership";
+  const id = directoryGroupId(member, grouping);
+  return id ? `group:${id}` : "ungrouped";
+}
+export function directorySectionName(section: string, grouping: EmployeeGrouping): string {
+  if (section === "leadership") return "Leadership";
+  return grouping.groups.find(g => `group:${g.id}` === section)?.name || "Ungrouped";
+}
+export function sortDirectoryMembers<T extends { id: string; name: string; email?: string }>(members: T[], grouping: EmployeeGrouping): T[] {
+  const sections = new Map(["leadership", ...grouping.groups.map(g => `group:${g.id}`), "ungrouped"].map((key, index) => [key, index]));
+  return [...members].sort((a, b) => {
+    const rank = directoryLeadershipRank(a) - directoryLeadershipRank(b);
+    if (rank) return rank;
+    const section = sections.get(directorySection(a, grouping))! - sections.get(directorySection(b, grouping))!;
+    return section || a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+  });
+}
+export type GroupChange =
+  | { type: "create"; id: string; name: string }
+  | { type: "rename"; id: string; name: string }
+  | { type: "move"; id: string; direction: -1 | 1 }
+  | { type: "delete"; id: string }
+  | { type: "assign"; ids: string[]; groupId: string | null };
+
+export function applyGroupChange(current: EmployeeGrouping, change: GroupChange): EmployeeGrouping {
+  const groups = current.groups.map(group => ({ ...group }));
+  const assignments = { ...current.assignments };
+  if (change.type === "assign") {
+    if (change.groupId !== null && !groups.some(g => g.id === change.groupId)) throw new Error("That group no longer exists. Choose another group.");
+    for (const id of change.ids) {
+      if (change.groupId === null) delete assignments[id];
+      else Object.defineProperty(assignments, id, {value: change.groupId, enumerable: true, writable: true, configurable: true});
+    }
+    if (Object.keys(assignments).length > 2000) throw new Error("Employee group assignment limit reached (2,000).");
+    return { groups, assignments };
+  }
+  const index = groups.findIndex(g => g.id === change.id);
+  if (change.type === "create" || change.type === "rename") {
+    const name = change.name.trim();
+    if (!name || name.length > 80) throw new Error("Enter a group name of 1–80 characters.");
+    if (["leadership", "ungrouped", "all groups"].includes(name.toLowerCase())) throw new Error("Choose a different name; that label is reserved for directory navigation.");
+    if (groups.some(g => g.id !== change.id && g.name.toLowerCase() === name.toLowerCase())) throw new Error("A group with that name already exists.");
+    if (change.type === "create") {
+      if (groups.length >= 200) throw new Error("Group limit reached (200).");
+      if (index !== -1) throw new Error("Group ID already exists.");
+      groups.push({ id: change.id, name });
+    } else {
+      if (index === -1) throw new Error("That group no longer exists.");
+      groups[index].name = name;
+    }
+  } else {
+    if (index === -1) throw new Error("That group no longer exists.");
+    if (change.type === "delete") {
+      groups.splice(index, 1);
+      for (const id of Object.keys(assignments)) if (assignments[id] === change.id) delete assignments[id];
+    } else {
+      const target = index + change.direction;
+      if (target >= 0 && target < groups.length) [groups[index], groups[target]] = [groups[target], groups[index]];
+    }
+  }
+  return { groups, assignments };
+}
+
+// Reject invalid stored data instead of overwriting it with an empty configuration.
+export function readEmployeeGrouping(data: unknown): EmployeeGrouping {
+  if (!data || typeof data !== "object") throw new Error("Invalid employee group settings.");
+  const { groups, assignments } = data as EmployeeGrouping;
+  if (!Array.isArray(groups) || !assignments || typeof assignments !== "object" || Array.isArray(assignments) ||
+      groups.some(g => !g || typeof g.id !== "string" || typeof g.name !== "string" || !g.id || !g.name) ||
+      new Set(groups.map(g => g.id)).size !== groups.length || Object.values(assignments).some(id => typeof id !== "string")) {
+    throw new Error("Invalid employee group settings. Please contact an administrator.");
+  }
+  return { groups, assignments };
+}

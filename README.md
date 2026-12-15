@@ -140,3 +140,21 @@ The dev server will run on `http://localhost:3000`.
 
 ## 📄 License & Credits
 Proprietary software built for **CodeByte Workspace**. All rights reserved.
+
+## Employee directory groups (Workspace v3.1)
+
+The Employees page now has a shared, configurable group directory. Only the three existing senior leadership email addresses remain fixed at the top of the directory. All other employees start ungrouped until an administrator creates groups and assigns them. Existing job titles are retained and remain editable; general employee titles are optional and no longer determine directory ordering. This does not change account access, administrator authorization, leave records or asset ownership.
+
+### One-time Firestore rules setup
+
+Before using group management, publish the new `match /team_settings/groups` block from `firestore.rules` in the Firestore Rules tab of the **codebyteprojecttracker** Firebase project (the project used in `src/firebase.ts`). If the live rules contain newer changes than this repository, merge only that new block inside `match /databases/{database}/documents { ... }`, retaining all other live rules. The block uses the existing `isSignedIn()` and `isAdmin()` helpers. GitHub/Vercel deployment does not publish Firebase security rules.
+
+The first group operation creates `team_settings/groups` automatically. No manual database seeding or data migration is needed. This single settings document holds ordered group definitions and employee ID assignments. All changes are transactional and group management requires an online connection. Signed-in users can read the directory; only existing administrators can change groups. Group deletion clears membership references in the same transaction and never deletes an employee. Limit: 200 custom groups, 2,000 assignment entries, and up to 200 selected employees per move.
+
+### Use
+
+Open Employees -> Manage groups. Create groups using any unique custom name; use arrows to change their order. Select one or more non-leadership employees, choose a destination, then click Move selected. Use the directory group filter to view a subset. Rename or delete groups as needed; deleting a group moves its members to Ungrouped. To change an employee's other details, use the existing Edit action. Empty groups can be viewed in the group manager and selected in the filter.
+
+### Verification and rollback
+
+Run `npm install`, `npm run build`, and optionally `npx tsx --test tests/employeeGroups.test.ts` from the project folder before pushing. After deployment test the new group management as an admin and view the same directory as a regular employee. Verify that a non-admin cannot change groups and that employee/asset/leave actions still behave normally. A Git revert of this update restores the previous directory UI; the independent Firestore group settings may remain safely in place for a future re-enable. Reverting the new rules block separately will disable group access without deleting group settings.

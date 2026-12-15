@@ -4,7 +4,6 @@ import {
   CompanyAsset,
   AssetAssignment,
   AssetCondition, isAssetAssignable,
-  getTeamMemberRank,
 } from "../types";
 import {
   Users,
@@ -27,6 +26,9 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { motion } from "motion/react";
+import EmployeeGroups from "./EmployeeGroups";
+import { directoryLeadershipRank, directorySection, directorySectionName, emptyEmployeeGrouping, sortDirectoryMembers, type EmployeeGrouping } from "../employeeGroups";
+import { subscribeEmployeeGroups } from "../employeeGroupService";
 import { AssignAssetModal, ReturnAssetModal } from "./AssetActionModals";
 
 interface TeamManagementProps {
@@ -87,43 +89,9 @@ const getSeniorityStyle = (rank: number) => {
         avatar: "bg-sky-100 text-sky-800 ring-2 ring-sky-400/60 font-bold dark:bg-sky-950 dark:text-sky-300 dark:ring-sky-500/60",
         rankLabel: "#3 Senior Leadership",
       };
-    case 4:
-      return {
-        rowClass: "bg-teal-50/50 hover:bg-teal-100/50 border-l-4 border-l-teal-500 dark:bg-teal-500/10 dark:hover:bg-teal-500/20 dark:border-l-teal-400",
-        badge: "bg-teal-100 text-teal-900 border-teal-300/90 dark:bg-teal-950/80 dark:text-teal-300 dark:border-teal-700/60",
-        avatar: "bg-teal-100 text-teal-800 ring-2 ring-teal-400/60 font-bold dark:bg-teal-950 dark:text-teal-300 dark:ring-teal-500/60",
-        rankLabel: "#4 Senior Leadership",
-      };
     default:
       return null;
   }
-};
-
-const getRolePriority = (role: string): number => {
-  const r = (role || "").toLowerCase();
-  if (r.includes("ceo") || r.includes("chief executive")) return 1;
-  if (r.includes("system integration") || r.includes("system integrator")) return 2;
-  if (r.includes("senior") || r.includes("lead") || r.includes("principal")) return 3;
-  // Project Engineer specifically placed below Sales and above Intern
-  if (r.includes("project engineer") || r.includes("project engineering")) return 6;
-  if (r.includes("sales") || r.includes("marketing") || r.includes("hr") || r.includes("recruiter")) return 5;
-  if (r.includes("intern") || r.includes("trainee")) return 7;
-  // Cybersecurity Engineer and other core engineers/PMs/designers
-  if (
-    r.includes("cybersecurity") ||
-    r.includes("engineer") ||
-    r.includes("developer") ||
-    r.includes("architect") ||
-    r.includes("designer") ||
-    r.includes("manager") ||
-    r.includes("pm") ||
-    r.includes("analyst") ||
-    r.includes("specialist") ||
-    r.includes("scrum") ||
-    r.includes("qa") ||
-    r.includes("tester")
-  ) return 4;
-  return 8;
 };
 
 export default function TeamManagement({
@@ -138,6 +106,7 @@ export default function TeamManagement({
   onDeleteMember,
   onAssignAsset,
   onReturnAsset,
+  isLive,
   isAdmin = false,
   focusedMemberId = null,
   onClearFocusedMember,
@@ -146,6 +115,27 @@ export default function TeamManagement({
   const [search, setSearch] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const [highlightSeniority, setHighlightSeniority] = useState(true);
+  const [grouping, setGrouping] = useState<EmployeeGrouping>(emptyEmployeeGrouping);
+  const [groupsOnline, setGroupsOnline] = useState(false);
+  const [groupsLoaded, setGroupsLoaded] = useState(false);
+  const [groupsError, setGroupsError] = useState("");
+  const [manageGroups, setManageGroups] = useState(false);
+  const [groupFilter, setGroupFilter] = useState("all");
+  useEffect(() => {
+    setGrouping(emptyEmployeeGrouping());
+    setGroupsOnline(false);
+    setGroupsLoaded(false);
+    setGroupsError("");
+    setGroupFilter("all");
+    setManageGroups(false);
+    return subscribeEmployeeGroups((value, online) => {
+      setGrouping(value);
+      setGroupsOnline(online);
+      setGroupsLoaded(true);
+      setGroupsError("");
+    }, err => { setGroupsOnline(false); setGroupsError(err.message || "Unable to load employee groups."); });
+  }, [user.email]);
+
 
   // Form states
   const [isEditing, setIsEditing] = useState(false);
@@ -233,8 +223,8 @@ export default function TeamManagement({
       return;
     }
 
-    if (!name.trim() || !role.trim()) {
-      setError("Please fill out Name and Role.");
+    if (!name.trim() || (directoryLeadershipRank({ email }) <= 3 && !role.trim())) {
+      setError("Enter a name and, for leadership, a job title.");
       return;
     }
 
@@ -281,7 +271,7 @@ export default function TeamManagement({
     setName(member.name);
     // Hide the pseudo-email when editing
     setEmail(member.email.endsWith("@noemail.local") ? "" : member.email);
-    setRole(member.role);
+    setRole(member.role || "");
     setMemberStatus(member.status || "Active");
     setCurrentId(member.id);
     setIsEditing(true);
@@ -323,26 +313,23 @@ export default function TeamManagement({
     setError(null);
   };
 
+  const effectiveGroupFilter = groupFilter === "all" || groupFilter === "leadership" || groupFilter === "ungrouped" || grouping.groups.some(g => `group:${g.id}` === groupFilter) ? groupFilter : "all";
+  const sectionFor = (member: TeamMember) => directorySection(member, grouping);
+  const sectionName = (section: string) => section !== "leadership" && !groupsLoaded ? "Team" : directorySectionName(section, grouping);
+  const memberCategory = (member: TeamMember) => directoryLeadershipRank(member) <= 3 ? (member.role || "Leadership") : sectionName(sectionFor(member));
   const filteredMembers = members.filter(m =>
-    m.name.toLowerCase().includes(search.toLowerCase()) ||
-    m.email.toLowerCase().includes(search.toLowerCase()) ||
-    m.role.toLowerCase().includes(search.toLowerCase())
+    (effectiveGroupFilter === "all" || sectionFor(m) === effectiveGroupFilter) &&
+    [m.name, m.email, m.role || "", sectionName(sectionFor(m))].some(value => value.toLowerCase().includes(search.trim().toLowerCase()))
   );
-
-  const sortedMembers = [...filteredMembers].sort((a, b) => {
-    // 1. Executive hierarchy: Samson, Ju Zaw, Ye Htet Zaw, Carbon
-    const rankA = getTeamMemberRank(a);
-    const rankB = getTeamMemberRank(b);
-    if (rankA !== rankB) return rankA - rankB;
-
-    // 2. Role priority fallback
-    const pA = getRolePriority(a.role);
-    const pB = getRolePriority(b.role);
-    if (pA !== pB) return pA - pB;
-    const roleCompare = a.role.localeCompare(b.role);
-    if (roleCompare !== 0) return roleCompare;
-    return a.name.localeCompare(b.name);
-  });
+  const sortedMembers = sortDirectoryMembers(filteredMembers, grouping);
+  const sectionCounts = new Map<string, number>();
+  for (const member of members) sectionCounts.set(sectionFor(member), (sectionCounts.get(sectionFor(member)) || 0) + 1);
+  const groupOptions = [
+    { key: "all", label: "All groups", count: members.length },
+    { key: "leadership", label: "Leadership", count: sectionCounts.get("leadership") || 0 },
+    ...grouping.groups.map(g => ({ key: `group:${g.id}`, label: g.name, count: sectionCounts.get(`group:${g.id}`) || 0 })),
+    { key: "ungrouped", label: "Ungrouped", count: sectionCounts.get("ungrouped") || 0 },
+  ];
 
   // Deactivated members still holding assets warning
   const deactivatedMembersWithAssets = useMemo(() => {
@@ -359,10 +346,12 @@ export default function TeamManagement({
         <div>
           <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">Employees</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            {isAdmin ? "Manage employees and their assigned equipment." : "Find your colleagues and view your own assigned equipment."}
+            {isAdmin ? "Organize employees into groups and manage assigned equipment." : "Find your colleagues and view your own assigned equipment."}
           </p>
         </div>
         {isAdmin ? (
+          <div className="flex flex-wrap gap-2 shrink-0">
+          <button type="button" aria-expanded={manageGroups} onClick={() => setManageGroups(value => !value)} className="cb-group-button inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"><Users className="w-4 h-4" /> {manageGroups ? "Close groups" : "Manage groups"}</button>
           <button
             onClick={() => {
               setIsEditing(false);
@@ -374,6 +363,7 @@ export default function TeamManagement({
             <Plus className="w-4 h-4" />
             Add Member
           </button>
+          </div>
         ) : (
           <div className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 rounded-xl text-xs font-bold shadow-2xs">
             <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400" />
@@ -411,6 +401,9 @@ export default function TeamManagement({
         </div>
       )}
 
+      {groupsError ? <div role="alert" className="rounded-md border border-amber-200 dark:border-amber-800 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">Employee groups are unavailable: {groupsError}. Existing employee and asset records remain available.</div> : !groupsOnline && <p role="status" className="text-xs text-slate-500 dark:text-slate-400">{groupsLoaded ? "Showing cached group settings. Reconnect to edit groups." : "Loading employee groups…"}</p>}
+      {isAdmin && manageGroups && <EmployeeGroups grouping={grouping} members={members} writable={groupsOnline && isLive} onClose={() => setManageGroups(false)} />}
+
       {/* Dynamic Search & Filters block */}
       <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200/60 dark:border-slate-800 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="relative flex-1 min-w-0 w-full md:max-w-md">
@@ -418,13 +411,16 @@ export default function TeamManagement({
           <input
             type="text"
             aria-label="Search team members"
-            placeholder="Search name, email, or role…"
+            placeholder="Search name, email, or group…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-9 pr-4 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-400 dark:focus:ring-indigo-500 focus:bg-white dark:focus:bg-slate-800 transition"
           />
         </div>
         <div className="flex flex-wrap items-center gap-3">
+          <select aria-label="Filter by employee group" value={effectiveGroupFilter} onChange={e => setGroupFilter(e.target.value)} className="cb-group-input max-w-full min-w-0 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200">
+            {groupOptions.map(option => <option key={option.key} value={option.key}>{option.label} ({option.count})</option>)}
+          </select>
           {/* Seniority Highlight Toggle Button */}
           <button
             type="button"
@@ -457,21 +453,25 @@ export default function TeamManagement({
             No matching team members found.
             {search && <button type="button" className="block mx-auto mt-2 text-indigo-600 dark:text-indigo-400 font-semibold" onClick={() => setSearch("")}>Clear search</button>}
           </div>
-        ) : sortedMembers.map(member => {
-          const seniority = highlightSeniority ? getSeniorityStyle(getTeamMemberRank(member)) : null;
+        ) : sortedMembers.map((member, index) => {
+          const seniority = highlightSeniority ? getSeniorityStyle(directoryLeadershipRank(member)) : null;
           const canViewAssets = canViewMemberAssets(member);
           const activeAssets = canViewAssets ? getMemberActiveAssets(member) : [];
           const isDeactivated = member.status === "Deactivated";
           const isSelf = !!currentUserEmail && member.email.toLowerCase().trim() === currentUserEmail;
+          const section = sectionFor(member);
+          const startsSection = index === 0 || sectionFor(sortedMembers[index - 1]) !== section;
           return (
-            <article key={member.id} className={`cb-member-card rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm ${seniority && !isDeactivated ? seniority.rowClass : ""}`}>
+            <Fragment key={member.id}>
+            {startsSection && <h2 className="cb-group-heading cb-group-mobile-heading"><span>{sectionName(section)}</span><span className="cb-group-count">{sectionCounts.get(section) || 0}</span></h2>}
+            <article className={`cb-member-card rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm ${seniority && !isDeactivated ? seniority.rowClass : ""}`}>
               <div className="flex items-start gap-3 min-w-0">
                 <div aria-hidden="true" className={`w-10 h-10 rounded-full flex items-center justify-center text-sm uppercase shrink-0 ${seniority?.avatar || "bg-slate-100 dark:bg-slate-800 font-bold text-slate-700 dark:text-slate-300"}`}>
                   {member.name.substring(0, 2)}
                 </div>
                 <div className="min-w-0 flex-1 space-y-1">
                   <h2 className="text-base font-bold leading-snug text-slate-900 dark:text-white">{member.name}{isSelf && <span className="ml-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400">(You)</span>}</h2>
-                  <p className="text-sm text-slate-600 dark:text-slate-300">{member.role}</p>
+                  <p className="text-sm text-slate-600 dark:text-slate-300">{memberCategory(member)}</p>
                   <div className="flex flex-wrap gap-1.5 pt-0.5 text-[11px]">
                     <span className={`rounded-md px-2 py-0.5 font-semibold ${isDeactivated ? "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300" : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"}`}>{isDeactivated ? "Deactivated" : "Active"}</span>
                     {seniority && <span className={`rounded-md px-2 py-0.5 font-semibold border ${seniority.badge}`}>{seniority.rankLabel}</span>}
@@ -499,6 +499,7 @@ export default function TeamManagement({
                 </>}
               </div>}
             </article>
+            </Fragment>
           );
         })}
       </section>
@@ -512,7 +513,7 @@ export default function TeamManagement({
               <tr role="row" className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                 <th role="columnheader" scope="col" className="py-4 px-6">Name</th>
                 <th role="columnheader" scope="col" className="py-4 px-6">Email Address</th>
-                <th role="columnheader" scope="col" className="py-4 px-6">Role</th>
+                <th role="columnheader" scope="col" className="py-4 px-6">Group / title</th>
                 <th role="columnheader" scope="col" className="py-4 px-6">Assigned Assets</th>
                 <th role="columnheader" scope="col" className="py-4 px-6 text-right">Actions</th>
               </tr>
@@ -530,25 +531,20 @@ export default function TeamManagement({
                 </motion.tr>
               ) : (
                 sortedMembers.map((member, index) => {
-                  const rank = getTeamMemberRank(member);
+                  const rank = directoryLeadershipRank(member);
                   const seniority = highlightSeniority ? getSeniorityStyle(rank) : null;
-                  const prevMember = index > 0 ? sortedMembers[index - 1] : null;
-                  const isTransitionToStandard = highlightSeniority && prevMember && getTeamMemberRank(prevMember) <= 4 && rank > 4;
+                  const section = sectionFor(member);
+                  const startsSection = index === 0 || sectionFor(sortedMembers[index - 1]) !== section;
                   const canViewAssets = canViewMemberAssets(member);
                   const activeMemberAssets = canViewAssets ? getMemberActiveAssets(member) : [];
                   const isDeactivated = member.status === "Deactivated";
 
                   return (
                     <Fragment key={member.id}>
-                      {isTransitionToStandard && (
-                        <tr role="row" className="bg-slate-100/70 dark:bg-slate-800/60 border-t-2 border-b border-slate-200/80 dark:border-slate-700/80">
+                      {startsSection && (
+                        <tr role="row" className="cb-group-table-heading">
                           <td role="cell" colSpan={5} className="py-2.5 px-6">
-                            <div className="flex items-center gap-2">
-                              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                                General Team Roster
-                              </span>
-                              <div className="flex-1 h-px bg-slate-200 dark:bg-slate-700" />
-                            </div>
+                            <div className="cb-group-heading"><span>{sectionName(section)}</span><span className="cb-group-count">{sectionCounts.get(section) || 0}</span></div>
                           </td>
                         </tr>
                       )}
@@ -603,9 +599,9 @@ export default function TeamManagement({
                             )}
                           </div>
                         </td>
-                        <td role="cell" data-label="Role" className="py-4 px-6 text-slate-600 dark:text-slate-300 font-medium align-top">
+                        <td role="cell" data-label="Group / title" className="py-4 px-6 text-slate-600 dark:text-slate-300 font-medium align-top">
                           <div className="min-h-8 flex items-center">
-                            {member.role}
+                            {memberCategory(member)}
                           </div>
                         </td>
                         <td role="cell" data-label="Assigned assets" className="py-4 px-6 align-top">
@@ -733,7 +729,7 @@ export default function TeamManagement({
                     </span>
                   </div>
                   <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2 flex-wrap mt-0.5">
-                    <span>{selectedProfileMember.role}</span>
+                    <span>{memberCategory(selectedProfileMember)}</span>
                     {!selectedProfileMember.email.endsWith("@noemail.local") && (
                       <>
                         <span aria-hidden="true">·</span>
@@ -1110,16 +1106,18 @@ export default function TeamManagement({
 
               {/* Role */}
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider">Role / Title</label>
+                <label className="text-xs font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider">Job title {directoryLeadershipRank({ email }) <= 3 ? "(required)" : "(optional)"}</label>
                 <input
                   type="text"
-                  required
+                  required={directoryLeadershipRank({ email }) <= 3}
                   placeholder="e.g. Cybersecurity Engineer"
                   value={role}
                   onChange={(e) => setRole(e.target.value)}
                   className="w-full px-3.5 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-400 dark:focus:ring-indigo-500 bg-slate-50/50 dark:bg-slate-800/60"
                 />
               </div>
+
+              {isEditing && currentId && directoryLeadershipRank({ email }) > 3 && <div className="text-xs text-slate-500 dark:text-slate-400">Current group: <strong className="text-slate-700 dark:text-slate-200">{sectionName(sectionFor(members.find(m => m.id === currentId) || { id: currentId, name, email, role }))}</strong>. Change membership under Manage groups after saving.</div>}
 
               {/* Status (Active / Deactivated) */}
               {isEditing && (
