@@ -8,14 +8,30 @@ type Props = {user:{name:string;email:string}; isAdmin:boolean; isLive:boolean; 
 const pretty = (d:string) => new Date(d+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'});
 const dateRange = (r:LeaveRequest) => r.startDate===r.endDate ? pretty(r.startDate) : `${pretty(r.startDate)} – ${pretty(r.endDate)}`;
 function Empty({children}:{children:ReactNode}) { return <p className="cb-overview-empty">{children}</p>; }
-function OfficeDayList({label, day}:{label:string; day:OfficeDay}) {
-  const dateLabel = new Date(`${day.date}T00:00:00Z`).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
-  return <div className="cb-office-day">
-    <div className="cb-office-day-heading"><div><h3>{label}</h3><time dateTime={day.date}>{dateLabel}</time></div><span className="cb-office-count">{day.closedReason ? 'Closed' : `${day.absences.length} ${day.absences.length===1?'person':'people'}`}</span></div>
-    {day.closedReason?<Empty>{day.closedReason}</Empty>:day.absences.length===0?<Empty>No scheduled leave.</Empty>:<ul className="cb-office-people" aria-label={`${label} — scheduled absences`}>
+const officeLeaveColors: Record<LeaveRequest['leaveType'], string> = {
+  'Annual Leave': 'annual', 'Casual Leave': 'casual', 'Medical Leave': 'medical',
+  'Urgent Leave': 'urgent', 'Unpaid Leave': 'unpaid',
+};
+function OfficeDayList({label, day, tone}:{label:string; day:OfficeDay; tone:'today'|'tomorrow'|'next'}) {
+  const dateLabel = new Date(`${day.date}T00:00:00Z`).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+  return <div className={`cb-office-day cb-office-${tone}`}>
+    <div className="cb-office-day-heading">
+      <div className="cb-office-heading-label"><span className="cb-office-dot" aria-hidden="true"/><h3>{label}</h3><span className="cb-office-count" aria-label={`${day.absences.length} people out of office`}>{day.closedReason ? 'Closed' : day.absences.length}</span></div>
+      <time className="cb-office-date" dateTime={day.date}>{dateLabel}</time>
+    </div>
+    {day.closedReason?<p className="cb-office-message cb-office-closed">{day.closedReason}</p>:day.absences.length===0?<p className="cb-office-message">No scheduled absences.</p>:<ul className="cb-office-people" aria-label={`${label} — scheduled absences`}>
       {day.absences.map(person=>{
         const until = officeAbsenceEndLabel(person, day.date);
-        return <li key={person.key} className="cb-overview-row"><span className="cb-overview-avatar" aria-hidden="true">{person.requestorName.split(/\s+/).slice(0,2).map(n=>n[0]).join('')}</span><div><strong>{person.requestorName}</strong><small>{person.dayType==='AM'?'Morning (AM)':person.dayType==='PM'?'Afternoon (PM)':'Full day'}{until&&<> · <time dateTime={person.multiDayEndDate!}>{until}</time></>}</small></div></li>;
+        const initials = (person.key.includes('@') ? person.key.split('@')[0] : person.requestorName).slice(0,2).toUpperCase();
+        return <li key={person.key} className="cb-office-person">
+          <span className="cb-office-avatar" aria-hidden="true">{initials}</span>
+          <div className="cb-office-person-body"><strong>{person.requestorName}</strong>
+            <div className="cb-office-person-meta">
+              {person.leavePeriods.map(period=><span key={period.leaveType} className={`cb-office-leave-type cb-office-type-${officeLeaveColors[period.leaveType] || 'other'}`} aria-label={`${period.leaveType}, ${period.dayType==='AM'?'Morning (AM)':period.dayType==='PM'?'Afternoon (PM)':'Full day'}`}>{period.leaveType}{period.dayType==='Full Day'?'':` (${period.dayType})`}</span>)}
+              {until&&<time className="cb-office-until" dateTime={person.multiDayEndDate!}>{until}</time>}
+            </div>
+          </div>
+        </li>;
       })}
     </ul>}
   </div>;
@@ -39,8 +55,8 @@ export default function WorkspaceOverview(p:Props) {
       <button type="button" onClick={p.onAssets}><span>{p.isAdmin?'Company assets':'My equipment'}</span><strong>{p.loadingAssets||p.assetError?'—':inventory.length}</strong><small>{p.isAdmin?'Inventory':'Assigned equipment'} <ArrowUpRight size={13}/></small></button>
       <button type="button" onClick={()=>openIssues[0]?p.onIssue(openIssues[0].id):p.onAssets()}><span>Open equipment issues</span><strong>{p.loadingIssues||p.issueError?'—':openIssues.length}</strong><small>Equipment reports <ArrowUpRight size={13}/></small></button>
     </div>
-    <section className="cb-overview-section cb-office-section"><header><h2>Out of office</h2><button type="button" onClick={()=>p.onLeave('calendar')}>Calendar <ArrowRight size={14}/></button></header>
-      {!leaveReady||!p.holidaysReady?<Empty>Waiting for the shared calendar and leave records…</Empty>:<div className="cb-office-days"><OfficeDayList label="Today" day={data.todayOffice}/><OfficeDayList label="Tomorrow" day={data.tomorrowOffice}/>{data.nextOffice&&<OfficeDayList label="Next working day" day={data.nextOffice}/>}</div>}
+    <section className="cb-overview-section cb-office-section"><header><div className="cb-office-title"><Users size={20} aria-hidden="true"/><div><h2>Out of office: today and tomorrow</h2><p>Quick check on team members who are out of office today and tomorrow.</p></div></div><button type="button" onClick={()=>p.onLeave('calendar')}>Calendar <ArrowRight size={14}/></button></header>
+      {!leaveReady||!p.holidaysReady?<Empty>Waiting for the shared calendar and leave records…</Empty>:<div className="cb-office-days"><OfficeDayList label="Today's Absentees" day={data.todayOffice} tone="today"/><OfficeDayList label="Tomorrow's Absentees" day={data.tomorrowOffice} tone="tomorrow"/>{data.nextOffice&&<OfficeDayList label="Next working day" day={data.nextOffice} tone="next"/>}</div>}
     </section>
     <div className="cb-overview-columns">
       <div className="cb-overview-column">

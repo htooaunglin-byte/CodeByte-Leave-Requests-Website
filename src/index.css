@@ -1125,15 +1125,54 @@ html.dark .cb-command-search input { background: transparent !important; color: 
 @media (prefers-reduced-motion: reduce) { .cb-brand-home { transition: none; } }
 
 
-/* Workspace 4.2 - date-specific office availability, without extra nested cards. */
-.cb-office-days { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:1rem clamp(1rem,2.5vw,2rem); }
-.cb-office-day { min-width:0; }
-.cb-office-day-heading { display:flex;align-items:center;justify-content:space-between;gap:.55rem;padding:.7rem .25rem .55rem;border-bottom:1px solid var(--cb-border); }
-.cb-office-day-heading > div { display:flex;align-items:baseline;flex-wrap:wrap;gap:.15rem .55rem;min-width:0; }
-.cb-office-day-heading h3 { font-size:.84rem;font-weight:600;color:var(--cb-ink); }
-.cb-office-day-heading time,.cb-office-count { color:var(--cb-muted);font-size:.73rem; }
-.cb-office-count { font-variant-numeric:tabular-nums;flex-shrink:0; }
-.cb-office-people { margin:0;padding:0;list-style:none; }
-.cb-office-people > li:last-child { border-bottom:0; }
-.cb-office-people .cb-overview-row { padding-block:.65rem; }
-@media(max-width:639px) { .cb-office-days { grid-template-columns:minmax(0,1fr);gap:.7rem; } .cb-office-day-heading { padding-top:.65rem; } }
+/* Workspace 4.4 - match the Leave Requests out-of-office panel on Overview. */
+.cb-office-section { container: cb-office / inline-size; padding: clamp(1rem, 2vw, 1.5rem); border: 1px solid var(--cb-border); border-radius: 10px; background: var(--cb-surface); }
+.cb-office-section > header { align-items: center; flex-wrap: wrap; padding-bottom: 1rem; margin-bottom: 1.15rem; }
+.cb-office-title { display:flex;align-items:center;gap:.55rem;min-width:0;flex:1 1 220px; }
+.cb-office-title > svg { flex-shrink:0;color:var(--cb-ink); }
+.cb-office-title > div { min-width:0; }
+.cb-office-title h2 { line-height:1.35; }
+.cb-office-title p { font-size:.75rem;color:var(--cb-muted);margin-top:.18rem;line-height:1.45; }
+.cb-office-days { display:grid;grid-template-columns:minmax(0,1fr);gap:1.25rem; }
+.cb-office-day { min-width:0;container: cb-office-day / inline-size; }
+.cb-office-day + .cb-office-day { border-top:1px solid var(--cb-border);padding-top:1rem; }
+.cb-office-day-heading { display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.45rem .6rem;padding:0 0 .55rem;border-bottom:1px solid var(--cb-border); }
+.cb-office-heading-label { display:flex;align-items:center;gap:.45rem;min-width:0;flex-wrap:wrap; }
+.cb-office-day-heading h3 { font-size:.84rem;font-weight:650;color:var(--cb-ink); }
+.cb-office-dot { width:8px;height:8px;flex:0 0 8px;background:#6589be;border-radius:50%; }
+.cb-office-today .cb-office-dot { background:#e95079; }
+.cb-office-next .cb-office-dot { background:#36956f; }
+.cb-office-count { color:var(--cb-muted);font-size:.69rem;font-variant-numeric:tabular-nums; }
+.cb-office-date { border:1px solid var(--cb-border);background:var(--cb-surface-hover);border-radius:999px;padding:.25rem .6rem;color:var(--cb-ink);font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.65rem;font-weight:600;line-height:1.35; }
+.cb-office-people { display:grid;grid-template-columns:minmax(0,1fr);gap:.65rem;margin:.9rem 0 0;padding:0;list-style:none; }
+.cb-office-person { display:flex;align-items:center;gap:.65rem;min-width:0;padding:.75rem;border:1px solid var(--cb-border);border-radius:7px;background:#f8fafc; }
+html.dark .cb-office-person { background:#1b1d23;border-color:#303238; }
+.cb-office-avatar { display:grid;place-items:center;width:32px;height:32px;flex:0 0 32px;border-radius:50%;background:#172033;color:#fff;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.7rem;font-weight:700; }
+.cb-office-person-body { flex:1;min-width:0; }
+.cb-office-person-body strong { display:block;font-size:.8rem;font-weight:650;line-height:1.35;overflow-wrap:anywhere;color:var(--cb-ink); }
+.cb-office-person-meta { display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .45rem;margin-top:.3rem; }
+.cb-office-leave-type { display:inline-block;max-width:100%;padding:.18rem .4rem;border:1px solid transparent;border-radius:999px;font-size:.66rem;font-weight:600;line-height:1.35;overflow-wrap:anywhere; }
+.cb-office-type-annual { background:#edf2ff;color:#34588d;border-color:#dce5fa; }
+.cb-office-type-casual { background:#fff5dc;color:#885c13;border-color:#f3e2bd; }
+.cb-office-type-medical { background:#e3f5f1;color:#187267;border-color:#c8e9e0; }
+.cb-office-type-urgent { background:#f3eaff;color:#7751a4;border-color:#e8d9fa; }
+.cb-office-type-unpaid { background:#ffeaf0;color:#a13e62;border-color:#f7d5df; }
+.cb-office-type-other { background:var(--cb-surface-hover);color:var(--cb-muted);border-color:var(--cb-border); }
+html.dark .cb-office-type-annual { background:#202b40;color:#a2c1f3;border-color:#293751; }
+html.dark .cb-office-type-casual { background:#392c19;color:#f1ca85;border-color:#493a24; }
+html.dark .cb-office-type-medical { background:#1b3433;color:#8ed4c5;border-color:#294744; }
+html.dark .cb-office-type-urgent { background:#352642;color:#d8b6f4;border-color:#463255; }
+html.dark .cb-office-type-unpaid { background:#392431;color:#f4a8bc;border-color:#4c2c3e; }
+.cb-office-until { color:var(--cb-muted);font-size:.69rem;line-height:1.4;overflow-wrap:anywhere; }
+.cb-office-message { margin:.9rem 0 0;padding:.85rem;border:1px solid var(--cb-border);border-radius:7px;color:var(--cb-muted);font-size:.78rem;line-height:1.45;background:var(--cb-surface-hover); }
+.cb-office-closed { border-color:#e9d3a7;background:#fff7e6;color:#805a1c; }
+html.dark .cb-office-closed { background:#322a1e;color:#efcd92;border-color:#4c3d28; }
+@container cb-office (min-width: 640px) {
+  .cb-office-days { grid-template-columns:repeat(2,minmax(0,1fr));gap:1.25rem 1.5rem; }
+  .cb-office-day + .cb-office-day { border-top:0;padding-top:0;border-left:1px solid var(--cb-border);padding-left:1.5rem; }
+  .cb-office-day.cb-office-next { grid-column:1 / -1;border-left:0;padding-left:0;border-top:1px solid var(--cb-border);padding-top:1rem; }
+}
+@container cb-office-day (min-width: 460px) { .cb-office-people { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.cb-density-compact .cb-office-section { padding:1rem; }
+.cb-density-compact .cb-office-person { padding:.55rem .65rem; }
+@media(max-width:639px) { .cb-office-section > header { margin-bottom:.9rem; } .cb-office-section > header button { min-height:40px; } .cb-office-title p { font-size:.72rem; } }

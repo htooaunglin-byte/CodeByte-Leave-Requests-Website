@@ -78,10 +78,10 @@ test('all absentees are returned, including lists longer than six',()=>{
 test('multi-day leave shows the actual requested end date on both daily lists and on its final day',()=>{
  const rows=[request('Alice',me,'Approved','Full Day','2026-12-16','2026-12-29'),request('Bob','bob@example.com','Approved','Full Day','2026-12-17'),request('Carol','carol@example.com','Approved','AM','2026-12-17')];
  const schedule=officeSchedule(rows,'2026-12-16',{});
- assert.equal(officeAbsenceEndLabel(schedule.todayOffice.absences[0],schedule.todayOffice.date),'Until 29 Dec');
- assert.deepEqual(schedule.tomorrowOffice.absences.map(p=>[p.requestorName,officeAbsenceEndLabel(p,schedule.tomorrowOffice.date)]),[['Alice','Until 29 Dec'],['Bob',null],['Carol',null]]);
+ assert.equal(officeAbsenceEndLabel(schedule.todayOffice.absences[0],schedule.todayOffice.date),'Until Dec 29');
+ assert.deepEqual(schedule.tomorrowOffice.absences.map(p=>[p.requestorName,officeAbsenceEndLabel(p,schedule.tomorrowOffice.date)]),[['Alice','Until Dec 29'],['Bob',null],['Carol',null]]);
  const final=officeSchedule(rows,'2026-12-29',{});
- assert.equal(officeAbsenceEndLabel(final.todayOffice.absences[0],final.todayOffice.date),'Until 29 Dec');
+ assert.equal(officeAbsenceEndLabel(final.todayOffice.absences[0],final.todayOffice.date),'Until Dec 29');
  assert.equal(final.tomorrowOffice.absences.length,0);
 });
 test('single working day across a weekend or holiday has no multi-day label',()=>{
@@ -95,7 +95,23 @@ test('overlapping records retain the latest multi-day end date and cross-year la
  const rows=[request('Alice',me,'Approved','Full Day','2026-12-16','2026-12-21'),request('Alice',me,'Approved','Full Day','2026-12-16','2026-12-29'),request('Alice',me,'Approved','AM','2026-12-16')];
  const data=officeSchedule(rows,'2026-12-16',{});
  assert.equal(data.todayOffice.absences.length,1);
- assert.equal(officeAbsenceEndLabel(data.todayOffice.absences[0],data.todayOffice.date),'Until 29 Dec');
+ assert.equal(officeAbsenceEndLabel(data.todayOffice.absences[0],data.todayOffice.date),'Until Dec 29');
  const cross=officeSchedule([request('Alice',me,'Approved','Full Day','2026-12-30','2027-01-05')],'2026-12-30',{});
- assert.equal(officeAbsenceEndLabel(cross.todayOffice.absences[0],cross.todayOffice.date),'Until 5 Jan 2027');
+ assert.equal(officeAbsenceEndLabel(cross.todayOffice.absences[0],cross.todayOffice.date),'Until Jan 5, 2027');
+});
+
+test('office cards retain actual leave categories and half-day coverage without double counting employees',()=>{
+ const rows:LeaveRequest[]=[
+  {...request('Alice',me,'Approved','AM','2026-12-16'),leaveType:'Annual Leave'},
+  {...request('Alice',me,'Approved','PM','2026-12-16'),leaveType:'Medical Leave'},
+  {...request('Bob','bob@example.com','Approved','AM','2026-12-16'),leaveType:'Casual Leave'},
+  {...request('Bob','bob@example.com','Approved','PM','2026-12-16'),leaveType:'Casual Leave'},
+ ];
+ const before=JSON.stringify(rows);
+ const {todayOffice}=officeSchedule(rows,'2026-12-16',{});
+ assert.equal(todayOffice.absences.length,2);
+ assert.equal(todayOffice.absences[0].dayType,'Full Day');
+ assert.deepEqual(todayOffice.absences[0].leavePeriods,[{leaveType:'Annual Leave',dayType:'AM'},{leaveType:'Medical Leave',dayType:'PM'}]);
+ assert.deepEqual(todayOffice.absences[1].leavePeriods,[{leaveType:'Casual Leave',dayType:'Full Day'}]);
+ assert.equal(JSON.stringify(rows),before);
 });

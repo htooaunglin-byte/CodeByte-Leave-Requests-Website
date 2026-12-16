@@ -22,6 +22,8 @@ export type OfficeAbsence = {
   requestorName: string;
   dayType: 'Full Day' | 'AM' | 'PM';
   endDate: string;
+  // Preserve the leave category and half-day coverage when records overlap.
+  leavePeriods: {leaveType: LeaveRequest['leaveType']; dayType: 'Full Day' | 'AM' | 'PM'}[];
   // Last recorded end date of a multi-working-day request covering this date.
   multiDayEndDate: string | null;
 };
@@ -49,10 +51,15 @@ export function officeDay(requests: LeaveRequest[], date: string, overrides: Hol
       // Keep the label visible on the final day of a multi-day request, too.
       const multiDayEndDate = getDaysDifference(r.startDate, r.endDate, overrides) > 1 ? r.endDate : null;
       const previousMultiDayEnd = previous?.multiDayEndDate ?? null;
+      const leavePeriods: OfficeAbsence['leavePeriods'] = [...(previous?.leavePeriods ?? [])];
+      const typeIndex = leavePeriods.findIndex(period => period.leaveType === r.leaveType);
+      if (typeIndex < 0) leavePeriods.push({leaveType: r.leaveType, dayType});
+      else if (leavePeriods[typeIndex].dayType !== dayType) leavePeriods[typeIndex] = {leaveType: r.leaveType, dayType: 'Full Day'};
       // An AM and PM record for the same person together cover the full day.
       people.set(key, {key, requestorName: previous?.requestorName || name,
         dayType: previous && previous.dayType !== dayType ? 'Full Day' : dayType,
         endDate: previous && previous.endDate > r.endDate ? previous.endDate : r.endDate,
+        leavePeriods,
         multiDayEndDate: previousMultiDayEnd && (!multiDayEndDate || previousMultiDayEnd > multiDayEndDate) ? previousMultiDayEnd : multiDayEndDate});
     }
   }
@@ -61,7 +68,7 @@ export function officeDay(requests: LeaveRequest[], date: string, overrides: Hol
 export function officeAbsenceEndLabel(person: OfficeAbsence, date: string): string | null {
   if (!person.multiDayEndDate) return null;
   const end = person.multiDayEndDate;
-  const label = new Intl.DateTimeFormat('en-GB', {
+  const label = new Intl.DateTimeFormat('en-US', {
     day: 'numeric', month: 'short', timeZone: 'UTC',
     ...(end.slice(0, 4) !== date.slice(0, 4) ? {year: 'numeric'} : {}),
   }).format(new Date(`${end}T00:00:00Z`));

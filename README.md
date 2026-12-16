@@ -245,3 +245,15 @@ when the end date is in a different year. No leave records, permissions,
 submission logic, Firebase rules or dependencies change.
 
 Extract into the existing v4.0, v4.1 or v4.2 checkout, build, commit and push.
+
+## Workspace 4.4 - Matching out-of-office panels
+
+The Overview out-of-office panel now follows the existing Leave Requests design:
+section border, icon and heading, side-by-side daily columns, full date pills,
+initials, leave-category badges and multi-day end dates. Half-day AM/PM labels
+and distinct employee counts remain intact, including mixed leave categories.
+Narrow layouts stack the days and cards; no employee list is truncated. The
+shared calendar, next working day preview, Yangon date logic, home logo and
+favicon remain unchanged. No Firebase rules or dependencies change.
+
+Extract this incremental patch into the existing v4.3 checkout, build, commit and push.
