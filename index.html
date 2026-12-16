@@ -4,7 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>CodeByte Workspace</title>
-    <link rel="icon" type="image/png" href="/brand-favicon.png" />
+    <!-- High-contrast default; browsers supporting color-scheme media may select a matching icon. -->
+    <link rel="icon" type="image/png" sizes="64x64" href="/brand-favicon-dark.png" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/brand-favicon-light.png" media="(prefers-color-scheme: light)" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/brand-favicon-dark.png" media="(prefers-color-scheme: dark)" />
   </head>
   <body>
     <div id="root"></div>

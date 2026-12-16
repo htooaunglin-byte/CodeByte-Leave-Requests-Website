@@ -1116,3 +1116,24 @@ button.cb-overview-row:hover { background:var(--cb-surface-hover); }
 .cb-density-compact .cb-overview {gap:1.2rem;}
 
 html.dark .cb-command-search input { background: transparent !important; color: var(--cb-ink) !important; }
+
+/* Logo is a keyboard-accessible home action in the desktop rail and mobile header. */
+.cb-brand-home { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; max-width: 100%; min-height: 36px; padding: 3px; margin: -3px; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; transition: background-color 160ms ease, opacity 160ms ease; }
+.cb-brand-home:hover { background: var(--cb-surface-hover); }
+.cb-brand-home:active { opacity: .72; }
+@media (max-width: 1023px) { .cb-brand-home { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .cb-brand-home { transition: none; } }
+
+
+/* Workspace 4.2 - date-specific office availability, without extra nested cards. */
+.cb-office-days { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:1rem clamp(1rem,2.5vw,2rem); }
+.cb-office-day { min-width:0; }
+.cb-office-day-heading { display:flex;align-items:center;justify-content:space-between;gap:.55rem;padding:.7rem .25rem .55rem;border-bottom:1px solid var(--cb-border); }
+.cb-office-day-heading > div { display:flex;align-items:baseline;flex-wrap:wrap;gap:.15rem .55rem;min-width:0; }
+.cb-office-day-heading h3 { font-size:.84rem;font-weight:600;color:var(--cb-ink); }
+.cb-office-day-heading time,.cb-office-count { color:var(--cb-muted);font-size:.73rem; }
+.cb-office-count { font-variant-numeric:tabular-nums;flex-shrink:0; }
+.cb-office-people { margin:0;padding:0;list-style:none; }
+.cb-office-people > li:last-child { border-bottom:0; }
+.cb-office-people .cb-overview-row { padding-block:.65rem; }
+@media(max-width:639px) { .cb-office-days { grid-template-columns:minmax(0,1fr);gap:.7rem; } .cb-office-day-heading { padding-top:.65rem; } }

@@ -126,7 +126,7 @@ export default function App() {
   const [sidebarCompact, setSidebarCompact] = useState(() => {
     try { return localStorage.getItem("codebyte_sidebar_compact") === "true"; } catch { return false; }
   });
-  const [leaveNavigation, setLeaveNavigation] = useState<{ section: "summary" | "history" | "balances" | "calendar"; action?: "request"; requestId?: string; historyStatus?: "Pending" } | null>(null);
+  const [leaveNavigation, setLeaveNavigation] = useState<{ section: "summary" | "history" | "balances" | "calendar"; action?: "request"; requestId?: string; historyStatus?: "Pending" | "Approved" } | null>(null);
   useEffect(() => {
     try { localStorage.setItem("codebyte_sidebar_compact", String(sidebarCompact)); } catch { /* preference only */ }
   }, [sidebarCompact]);
@@ -774,7 +774,7 @@ export default function App() {
         list.push({
           id: `leave-pending-${req.id}`,
           type: "leave_pending",
-          title: "Leave Pending Approval",
+          title: "Leave record marked pending",
           description: `${req.requestorName} requested ${req.leaveType} (${daysText}) ${dateRangeText}.`,
           linkView: "leave-requests",
           isRead: readNotificationIds.includes(`leave-pending-${req.id}`)
@@ -1165,7 +1165,8 @@ export default function App() {
     if (view === "leave-requests" && currentView !== view) setLeaveNavigation(null);
     setCurrentView(view); setIsSidebarOpen(false); setIsNotificationOpen(false);
   };
-  const goToLeave = (section: "summary" | "history" | "balances" | "calendar", request = false, requestId?: string, historyStatus?: "Pending") => {
+  const goHome = () => { goTo("overview"); window.scrollTo({ top: 0, behavior: "instant" }); };
+  const goToLeave = (section: "summary" | "history" | "balances" | "calendar", request = false, requestId?: string, historyStatus?: "Pending" | "Approved") => {
     goTo("leave-requests"); setLeaveNavigation({section, requestId, historyStatus, ...(request ? {action: "request" as const} : {})});
   };
   const goToIssue = (id: string) => { setFocusedAssetId(null); setFocusedIssueId(id); goTo("company-assets"); };
@@ -1191,7 +1192,9 @@ export default function App() {
       {/* MOBILE TOP HEADER BAR */}
       <div className="cb-mobile-header lg:hidden fixed top-0 inset-x-0 h-16 bg-white dark:bg-[#0d0f17] border-b border-slate-200 dark:border-white/10 flex items-center justify-between px-4 z-40 shadow-xs">
         <div className="flex items-center gap-2 min-w-0">
-          <Logo className="h-7 shrink-0" />
+          <button type="button" className="cb-brand-home" aria-label="CodeByte — go to Overview" title="Go to Overview" onClick={goHome}>
+            <Logo className="h-7 shrink-0" />
+          </button>
           <span className="cb-mobile-label hidden min-[380px]:inline text-xs text-slate-500 dark:text-slate-400">
             Workspace
           </span>
@@ -1229,7 +1232,9 @@ export default function App() {
           {/* Logo container */}
           <div className="cb-brand pb-3 flex items-center justify-between">
             <div className="cb-brand-lockup">
-              <Logo className="h-8" />
+              <button type="button" className="cb-brand-home" aria-label="CodeByte — go to Overview" title="Go to Overview" onClick={goHome}>
+                <Logo className="h-8" />
+              </button>
               <p className="cb-brand-caption text-xs text-slate-500 dark:text-slate-400 mt-1">
                 Employee Workspace
               </p>
@@ -1290,7 +1295,7 @@ export default function App() {
                 <span>Leave Requests</span>
               </div>
               {isAdmin && leaveRequests.filter(r => r.status === "Pending").length > 0 && (
-                <span className="cb-nav-count bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 text-xs font-semibold px-1.5 py-0.5 rounded-md">
+                <span title="Leave records marked pending" className="cb-nav-count bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 text-xs font-semibold px-1.5 py-0.5 rounded-md">
                   {leaveRequests.filter(r => r.status === "Pending").length} Pending
                 </span>
               )}
@@ -1552,7 +1557,7 @@ export default function App() {
             setIsSidebarOpen(false);
             setIsNotificationOpen(false);
           }}>
-            <span className="cb-mobile-nav-icon"><Icon size={21}/>{isAdmin && view === "leave-requests" && leaveRequests.some(r => r.status === "Pending") && <span className="cb-mobile-nav-dot" aria-label="Pending leave requests"/>}</span>
+            <span className="cb-mobile-nav-icon"><Icon size={21}/>{isAdmin && view === "leave-requests" && leaveRequests.some(r => r.status === "Pending") && <span className="cb-mobile-nav-dot" aria-label="Leave records marked pending"/>}</span>
             <span>{label}</span>
           </button>
         ))}

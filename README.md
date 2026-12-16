@@ -200,3 +200,48 @@ an authenticated app run). Full Vite build and live Firebase verification must
 be performed after extraction. Offline PWA service-worker caching, swipe gestures,
 generic record undo, remembered search filters and drag-to-assign employees are
 not included; existing bulk assignment remains available.
+
+## Workspace 4.1 — Dashboard and logo hotfix
+
+- The Overview shows automatically recorded scheduled leave (today onward),
+  scoped to the team for administrators and the signed-in employee otherwise.
+- Clicking the CodeByte logo returns to Overview on desktop, collapsed rail,
+  mobile header and mobile drawer. The existing navigation preferences remain.
+- Existing leave statuses, admin correction tools, Firestore rules, policy,
+  submission logic and webhook payloads are retained. No data migration needed.
+- Existing records marked Pending are still available for historical/admin
+  review; the dashboard no longer presents a manual approval queue.
+
+Extract the v4.1 patch into the existing v4.0 checkout, run `npm run build`
+(and optionally `npx tsx --test tests/employeeGroups.test.ts tests/workspaceOverview.test.ts`),
+then commit and push the changed files.
+
+## Workspace 4.2 - Office availability and browser icon
+
+This cumulative patch includes the v4.1 dashboard/automatic leave and clickable
+home logo fixes. The Overview now shows today's and tomorrow's scheduled absences
+at the top of the page. When tomorrow is a weekend or a shared-calendar holiday,
+that closure is displayed along with the next working day's scheduled absences.
+Only approved records are counted; each person is counted once per day, with AM,
+PM and full-day coverage. Dates follow Asia/Yangon and the existing working-day
+rules, including dynamic holiday overrides. No absence list is truncated.
+
+The favicon uses the supplied bitmap logo in contrasting dark and light tiles.
+Browser color-scheme media preferences can select the matching version; the white
+symbol on a dark tile is the default fallback. Browser favicon caches may need a
+new tab or refresh. No Firebase rules, backend services or dependencies change.
+
+Extract this cumulative patch into the existing v4.0 or v4.1 checkout, run
+`npm run build`, optionally run the workspace unit tests, then commit and push.
+
+## Workspace 4.3 - Multi-day leave end dates
+
+This cumulative patch includes all v4.1 and v4.2 fixes. Today's, tomorrow's
+and next-working-day lists display `Until 29 Dec` (using each request's actual
+end date) alongside the day type for requests spanning more than one working
+day, including the final day. Single-day and half-day records stay compact.
+The shared holiday calendar determines the working-day count. A year is shown
+when the end date is in a different year. No leave records, permissions,
+submission logic, Firebase rules or dependencies change.
+
+Extract into the existing v4.0, v4.1 or v4.2 checkout, build, commit and push.

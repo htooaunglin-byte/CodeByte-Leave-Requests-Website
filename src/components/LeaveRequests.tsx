@@ -54,7 +54,7 @@ interface LeaveRequestsProps {
   holidaysReady: boolean;
   holidayError: string | null;
   onRetryHolidays: () => void;
-  navigationRequest?: { section: "summary" | "history" | "balances" | "calendar"; action?: "request"; requestId?: string; historyStatus?: "Pending" } | null;
+  navigationRequest?: { section: "summary" | "history" | "balances" | "calendar"; action?: "request"; requestId?: string; historyStatus?: "Pending" | "Approved" } | null;
 }
 
 export default function LeaveRequests({ 
@@ -1494,7 +1494,7 @@ export default function LeaveRequests({
     <div className="cb-page cb-leave-page min-w-0 p-4 sm:p-6 xl:p-8 space-y-5 sm:space-y-6 flex-1 max-w-7xl mx-auto w-full">
       {detailRequest && <LeaveDetailPanel request={detailRequest} days={getDaysDifference(detailRequest.startDate,detailRequest.endDate)*(detailRequest.dayType === "AM" || detailRequest.dayType === "PM" ? .5 : 1)} isAdmin={isAdmin} calendarReady={holidaysReady} onClose={()=>setDetailRequestId(null)} onEdit={()=>handleOpenEditModal(detailRequest)}/>}
       {!holidaysReady && <div role="status" className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-3 text-sm text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
-        <span>{holidayError || "Synchronizing the company holiday calendar…"} Leave counts are provisional; new leave submissions, edits and approvals are paused.</span>
+        <span>{holidayError || "Synchronizing the company holiday calendar…"} Leave counts are provisional; new leave submissions and edits are paused.</span>
         <button type="button" className="rounded-lg border border-amber-300 dark:border-amber-700 px-3 py-1.5 font-semibold text-xs" onClick={onRetryHolidays}>Retry calendar</button>
       </div>}
       {/* Header section */}
@@ -1583,7 +1583,7 @@ export default function LeaveRequests({
             setLeaveSection(key);
             if (sectionNavRef.current && sectionNavRef.current.getBoundingClientRect().top <= 75) window.scrollTo({top: 0, behavior: "instant"});
           }}>
-            {label}{key === "history" && isAdmin && requests.some(r => r.status === "Pending") && <span className="cb-tab-count" title="Pending requests">{requests.filter(r => r.status === "Pending").length}</span>}
+            {label}{key === "history" && isAdmin && requests.some(r => r.status === "Pending") && <span className="cb-tab-count" title="Leave records marked pending">{requests.filter(r => r.status === "Pending").length}</span>}
           </button>
         ))}
       </nav>
