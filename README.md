@@ -257,3 +257,40 @@ shared calendar, next working day preview, Yangon date logic, home logo and
 favicon remain unchanged. No Firebase rules or dependencies change.
 
 Extract this incremental patch into the existing v4.3 checkout, build, commit and push.
+
+## v4.5 - Team celebrations
+
+The dashboard now includes birthdays and work anniversaries within the next 30 calendar days, with a greeting for today's celebrations and countdowns for upcoming events. Dates use Asia/Yangon and refresh every five minutes while Overview is open, on manual refresh, and after Yangon midnight. Birthdays do not display ages. Feb 29 is observed on Feb 28 in common years. The existing leave, asset, group and notification workflows have not been changed.
+
+### One-time birthday connection (required before live birthdays appear)
+
+The birthday source is the existing n8n **CodeByte Birthday Roster** table (ID `Iu2e1QgXenDoE2s9`). The new `/api/celebrations` Vercel Function verifies a Firebase ID token, verified email and current active membership in `/team`, then fetches the roster server-side. Only active entries within 30 days are returned to the browser; notes, other rows and credentials are not included. The endpoint is read-only and not cached publicly. No birthday data is hard-coded in this repository. The email workflow is unchanged and does not need to be executed.
+
+Choose ONE of the following connection options:
+
+**Option A - scoped n8n API key (only if your n8n supports restricted API keys):**
+
+1. In n8n, open Settings > n8n API and create a key specifically for the birthday dashboard. Restrict it to the read-only `dataTableRow:read` scope (and the appropriate project if supported). Do not use an unrestricted owner/admin API key.
+2. In the Vercel CodeByte Leave Requests project, Settings > Environment Variables, add `CODEBYTE_N8N_API_KEY` with this key as the value, for Production (and Preview only if needed). Mark it sensitive if available. Never use a `VITE_` prefix; that would expose the value to browsers.
+3. The API defaults to the existing n8n origin and birthday table ID. If needed, set `CODEBYTE_N8N_BASE_URL` to your HTTPS n8n origin and `CODEBYTE_BIRTHDAY_TABLE_ID` to the existing roster table ID. Use the origin, not the `/api/v1` or `/webhook` path.
+4. Deploy after saving the variables (or redeploy if you already pushed).
+
+**Option B - recommended if your n8n edition does not offer scoped API keys:**
+
+Create a separate, read-only n8n workflow in the same project as the existing Birthday Roster. Do not edit or run the birthday email workflow. Set up a GET Webhook node with Header Auth using a new random secret, header name `X-CodeByte-Birthday-Key`, and a unique path. Configure the webhook to respond using a Respond to Webhook node. Connect it to a Data Table node (Row > Get; CodeByte Birthday Roster; Return All enabled; Always Output Data enabled), then a Code node (Run Once for All Items) with this code:
+
+```js
+return [{json:{rows:$input.all().map(i=>i.json).filter(r=>r.active===true).map(r=>({employee_name:r.employee_name,birth_month:r.birth_month,birth_day:r.birth_day,active:r.active}))}}];
+```
+
+Connect the Code node to Respond to Webhook, select Respond With JSON and set the response body to `={{ $json }}`. Publish that dedicated workflow. In Vercel, set `CODEBYTE_BIRTHDAY_WEBHOOK_URL` to its production HTTPS webhook URL and `CODEBYTE_BIRTHDAY_WEBHOOK_SECRET` to the matching secret. Redeploy. Never put the secret into GitHub, a VITE variable or a browser URL. The server prefers this webhook mode if both variables are configured. This path reads data only and has no email nodes.
+
+Until one connection is configured, the birthday section shows a connection message, rather than an invented or stale list. Test `/api/celebrations` without logging in: it should return HTTP 401, not a roster or the SPA HTML. Then sign in and use Overview > Team celebrations > Refresh. Verify a real upcoming birthday against n8n. Do not share API keys in chat or screenshots.
+
+### Work anniversaries
+
+Administrators can enter a confirmed, optional Employment start date under Employees > Edit Details. The dashboard shows the anniversary and number of years of service only for active employees, starting at one completed year. No start dates were inferred from account creation timestamps, and no existing roster rows were modified. Start dates are stored as an optional field in the existing team documents and therefore follow the existing team roster read permissions (currently readable by signed-in accounts); review these permissions before entering dates if employment start dates are confidential. Dates can be cleared by the admin; offline editing of the new date field is disabled. No Firestore rules changes or migration are required for this version.
+
+### Local verification and deployment
+
+Extract the incremental ZIP directly into the existing project; preserve .git and local configuration. Run `npm install`, `npm run build`, and `node --test tests/celebrations.test.mjs`. The date and API tests use mocked upstream responses, not production Firebase or n8n. The API requires a Vercel deployment (plain Vite dev server does not host it). Existing dependency lockfiles are unchanged.

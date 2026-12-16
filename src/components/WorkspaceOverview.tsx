@@ -1,10 +1,11 @@
 import { useMemo, useState, useEffect, type ReactNode } from 'react';
 import { ArrowUpRight, ArrowRight, CalendarDays, Plus, Laptop, Users, AlertCircle } from 'lucide-react';
-import type { CompanyAsset, LeaveRequest, AssetIssue } from '../types';
+import type { CompanyAsset, LeaveRequest, AssetIssue, TeamMember } from '../types';
 import type { HolidayOverrides } from '../data/burmeseHolidays';
+import Celebrations from './Celebrations';
 import { dateKey, overviewData, workspaceAssets, officeAbsenceEndLabel, type OfficeDay } from '../workspaceOverview';
 
-type Props = {user:{name:string;email:string}; isAdmin:boolean; isLive:boolean; requests:LeaveRequest[]; assets:CompanyAsset[]; issues:AssetIssue[]; loadingLeaves:boolean; loadingAssets:boolean; loadingIssues:boolean; assetError:string|null; issueError:string|null; holidaysReady:boolean; holidayOverrides:HolidayOverrides; onLeave:(section:'summary'|'history'|'calendar'|'balances',request?:boolean,requestId?:string,historyStatus?:'Pending'|'Approved')=>void; onAssets:()=>void; onEmployees:()=>void; onAsset:(id:string)=>void; onIssue:(id:string)=>void;};
+type Props = {members:TeamMember[]; user:{name:string;email:string}; isAdmin:boolean; isLive:boolean; requests:LeaveRequest[]; assets:CompanyAsset[]; issues:AssetIssue[]; loadingLeaves:boolean; loadingAssets:boolean; loadingIssues:boolean; assetError:string|null; issueError:string|null; holidaysReady:boolean; holidayOverrides:HolidayOverrides; onLeave:(section:'summary'|'history'|'calendar'|'balances',request?:boolean,requestId?:string,historyStatus?:'Pending'|'Approved')=>void; onAssets:()=>void; onEmployees:()=>void; onAsset:(id:string)=>void; onIssue:(id:string)=>void;};
 const pretty = (d:string) => new Date(d+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'});
 const dateRange = (r:LeaveRequest) => r.startDate===r.endDate ? pretty(r.startDate) : `${pretty(r.startDate)} – ${pretty(r.endDate)}`;
 function Empty({children}:{children:ReactNode}) { return <p className="cb-overview-empty">{children}</p>; }
@@ -58,6 +59,7 @@ export default function WorkspaceOverview(p:Props) {
     <section className="cb-overview-section cb-office-section"><header><div className="cb-office-title"><Users size={20} aria-hidden="true"/><div><h2>Out of office: today and tomorrow</h2><p>Quick check on team members who are out of office today and tomorrow.</p></div></div><button type="button" onClick={()=>p.onLeave('calendar')}>Calendar <ArrowRight size={14}/></button></header>
       {!leaveReady||!p.holidaysReady?<Empty>Waiting for the shared calendar and leave records…</Empty>:<div className="cb-office-days"><OfficeDayList label="Today's Absentees" day={data.todayOffice} tone="today"/><OfficeDayList label="Tomorrow's Absentees" day={data.tomorrowOffice} tone="tomorrow"/>{data.nextOffice&&<OfficeDayList label="Next working day" day={data.nextOffice} tone="next"/>}</div>}
     </section>
+    <Celebrations today={today} email={p.user.email} members={p.members} isLive={p.isLive} isAdmin={p.isAdmin} onEmployees={p.onEmployees}/>
     <div className="cb-overview-columns">
       <div className="cb-overview-column">
         <section className="cb-overview-section"><header><h2>{p.isAdmin?'Team scheduled leave':'My scheduled leave'}</h2><button onClick={()=>p.onLeave('history',false,undefined,'Approved')}>View history <ArrowRight size={14}/></button></header>

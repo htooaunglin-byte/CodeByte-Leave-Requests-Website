@@ -6,7 +6,7 @@
       "destination": "https://codebyteprojecttracker.firebaseapp.com/__/auth/:path*"
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
   ]

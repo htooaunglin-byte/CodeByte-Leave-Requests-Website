@@ -1457,7 +1457,7 @@ export default function App() {
         </header>
         <PageLoadBoundary key={currentView}>
         <Suspense fallback={<div className="cb-page cb-page-skeleton" role="status" aria-label="Loading page"><div/><div/><div/><div/></div>}>
-        {currentView === "overview" && <WorkspaceOverview user={user} isAdmin={isAdmin} isLive={isLive} requests={leaveRequests} assets={assets} issues={issues} loadingLeaves={loadingLeaves} loadingAssets={loadingAssets} loadingIssues={loadingIssues} assetError={assetError} issueError={issueError} holidaysReady={holidaysReady} holidayOverrides={holidayOverrides} onLeave={goToLeave} onAssets={()=>goTo("company-assets")} onEmployees={()=>goTo("team-management")} onAsset={handleNavigateToAsset} onIssue={goToIssue}/>}
+        {currentView === "overview" && <WorkspaceOverview members={teamMembers} user={user} isAdmin={isAdmin} isLive={isLive} requests={leaveRequests} assets={assets} issues={issues} loadingLeaves={loadingLeaves} loadingAssets={loadingAssets} loadingIssues={loadingIssues} assetError={assetError} issueError={issueError} holidaysReady={holidaysReady} holidayOverrides={holidayOverrides} onLeave={goToLeave} onAssets={()=>goTo("company-assets")} onEmployees={()=>goTo("team-management")} onAsset={handleNavigateToAsset} onIssue={goToIssue}/>}
         {currentView === "leave-requests" && (
           <LeaveRequests
             user={user}

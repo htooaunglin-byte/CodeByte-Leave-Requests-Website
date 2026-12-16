@@ -1176,3 +1176,43 @@ html.dark .cb-office-closed { background:#322a1e;color:#efcd92;border-color:#4c3
 .cb-density-compact .cb-office-section { padding:1rem; }
 .cb-density-compact .cb-office-person { padding:.55rem .65rem; }
 @media(max-width:639px) { .cb-office-section > header { margin-bottom:.9rem; } .cb-office-section > header button { min-height:40px; } .cb-office-title p { font-size:.72rem; } }
+
+/* Team celebrations: a little warmth for occasions, without changing the workspace shell. */
+.cb-celebrations { container: cb-celebrations / inline-size; padding:clamp(1rem,2vw,1.5rem); border:1px solid var(--cb-border); border-radius:10px; background:var(--cb-surface); --cb-birthday:#a33e61; --cb-birthday-bg:#fbe8ee; --cb-work:#99651d; --cb-work-bg:#fbf0d8; --cb-party-bg:#fff4f1; --cb-party-border:#efd6d4; }
+html.dark .cb-celebrations { --cb-birthday:#f5a8c1; --cb-birthday-bg:#452c3b; --cb-work:#f3cd8b; --cb-work-bg:#413623; --cb-party-bg:#312530; --cb-party-border:#523746; }
+.cb-celebrations > .cb-celebrations-header { padding-bottom:.95rem; margin:0; }
+.cb-celebrations-heading { display:flex;align-items:center;gap:.75rem;min-width:0; }
+.cb-celebrations-heading h2 { color:var(--cb-ink); }
+.cb-celebrations-heading p { font-size:.75rem;color:var(--cb-muted);margin-top:.2rem;line-height:1.45; }
+.cb-celebrations-icon { display:grid;place-items:center;width:42px;height:42px;border-radius:10px;background:var(--cb-birthday-bg);color:var(--cb-birthday);flex:none; }
+.cb-celebrations-refresh { flex:none; } .cb-celebrations-refresh:disabled { opacity:.5;cursor:default; }
+.cb-celebration-today { position:relative;isolation:isolate;overflow:hidden;padding:1rem 1.15rem;margin-top:1rem;background:var(--cb-party-bg);border:1px solid var(--cb-party-border);border-radius:8px; }
+.cb-celebration-today-heading { display:flex;align-items:center;gap:.4rem;font-size:.76rem;font-weight:650;color:var(--cb-birthday);margin-bottom:.8rem; }
+.cb-celebration-today-grid { display:grid;gap:.85rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); }
+.cb-celebration-greeting { display:flex;align-items:center;gap:.8rem;min-width:0; }
+.cb-celebration-greeting-icon { width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none;color:var(--cb-birthday);background:var(--cb-birthday-bg);border:1px solid var(--cb-party-border); }
+.cb-celebration-greeting p { font-size:.8rem;color:var(--cb-birthday);font-weight:550; }
+.cb-celebration-greeting strong { font-size:1.07rem;line-height:1.4;color:var(--cb-ink);overflow-wrap:anywhere; }
+.cb-celebration-today-decor { position:absolute;right:0;top:0;width:130px;height:100%;pointer-events:none;z-index:-1;opacity:.55;color:var(--cb-birthday); }
+.cb-celebration-today-decor svg { position:absolute;right:15px;top:17px;transform:rotate(12deg); }
+.cb-celebration-today-decor i { position:absolute;width:5px;height:11px;border-radius:2px;background:var(--cb-birthday);transform:rotate(32deg); }
+.cb-celebration-today-decor i:nth-of-type(1){left:12%;top:15%;transform:rotate(-34deg)} .cb-celebration-today-decor i:nth-of-type(2){left:42%;top:55%;background:var(--cb-work)} .cb-celebration-today-decor i:nth-of-type(3){right:13%;bottom:13%;transform:rotate(-46deg)} .cb-celebration-today-decor i:nth-of-type(4){left:10%;bottom:12%;background:var(--cb-work);width:5px;height:5px;border-radius:50%} .cb-celebration-today-decor i:nth-of-type(5){right:46%;top:18%;width:6px;height:6px;border-radius:50%;background:var(--cb-work)} .cb-celebration-today-decor i:nth-of-type(6){right:4%;top:48%;width:5px;height:5px;border-radius:50%}
+.cb-celebrations-columns { display:grid;gap:1rem; margin-top:1rem; }
+.cb-celebration-column { min-width:0; }
+.cb-celebration-column + .cb-celebration-column { border-top:1px solid var(--cb-border);padding-top:1rem; }
+.cb-celebration-column h3 { display:flex;align-items:center;gap:.45rem;color:var(--cb-ink);font-size:.83rem;font-weight:650;margin-bottom:.6rem; }
+.cb-celebration-column h3 svg { color:var(--cb-birthday);flex:none; } .cb-celebration-work h3 svg { color:var(--cb-work); }
+.cb-celebration-column h3 > span { margin-left:auto;color:var(--cb-muted);font-size:.72rem;font-variant-numeric:tabular-nums;font-weight:500; }
+.cb-celebration-list { list-style:none;padding:0;margin:0;display:grid;gap:.4rem; }
+.cb-celebration-row { display:flex;align-items:center;gap:.65rem;border-radius:7px;padding:.45rem .2rem;min-width:0;transition:background 160ms ease; }
+.cb-celebration-row:hover { background:var(--cb-surface-hover); }
+.cb-celebration-date { width:42px;min-height:43px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;flex:none;background:var(--cb-birthday-bg);color:var(--cb-birthday);border-radius:6px;padding:.3rem; }
+.cb-celebration-date strong { font-weight:700;font-size:1.1rem;font-variant-numeric:tabular-nums; } .cb-celebration-date > span { font-size:.64rem;font-weight:600; }
+.cb-celebration-anniversary .cb-celebration-date { background:var(--cb-work-bg);color:var(--cb-work); }
+.cb-celebration-person { flex:1;min-width:0;display:flex;flex-direction:column;gap:.15rem; } .cb-celebration-person strong { font-size:.82rem;font-weight:650;line-height:1.35;overflow-wrap:anywhere;color:var(--cb-ink); } .cb-celebration-person > span { font-size:.71rem;color:var(--cb-muted);overflow-wrap:anywhere; }
+.cb-celebration-countdown { flex:none;color:var(--cb-muted);font-size:.71rem;font-weight:550;white-space:nowrap; }
+.cb-celebration-empty { padding:.8rem 0;color:var(--cb-muted);font-size:.78rem;line-height:1.5; }
+.cb-celebration-manage { display:inline-flex;align-items:center;gap:.3rem;font-size:.74rem;color:var(--cb-muted);cursor:pointer;text-align:left;padding:.45rem 0;min-height:36px; } .cb-celebration-manage:hover { color:var(--cb-ink); }
+@container cb-celebrations (min-width:640px) { .cb-celebrations-columns { grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.5rem; } .cb-celebration-column + .cb-celebration-column { border-top:0;padding-top:0;border-left:1px solid var(--cb-border);padding-left:1.5rem; } }
+@media(max-width:480px){ .cb-celebrations-refresh span { display:none; } .cb-celebrations-refresh { width:40px;justify-content:center; } .cb-celebration-today {padding:.85rem;} .cb-celebration-today-decor{opacity:.25;} }
+@media(prefers-reduced-motion:reduce){ .cb-celebration-row{transition:none;} }

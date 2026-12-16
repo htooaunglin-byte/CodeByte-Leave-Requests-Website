@@ -36,6 +36,7 @@ export interface TeamMember {
   email: string;
   role: string;
   status?: "Active" | "Deactivated";
+  employmentStartDate?: string | null; // Optional confirmed employment start date (YYYY-MM-DD).
   createdAt?: any;
   updatedAt?: any;
 }

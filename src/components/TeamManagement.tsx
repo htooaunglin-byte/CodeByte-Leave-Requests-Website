@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { motion } from "motion/react";
 import EmployeeGroups from "./EmployeeGroups";
+import { celebrationToday, isDateKey } from "../celebrations.mjs";
 import { directoryLeadershipRank, directorySection, directorySectionName, emptyEmployeeGrouping, sortDirectoryMembers, type EmployeeGrouping } from "../employeeGroups";
 import { subscribeEmployeeGroups } from "../employeeGroupService";
 import { AssignAssetModal, ReturnAssetModal } from "./AssetActionModals";
@@ -150,6 +151,7 @@ export default function TeamManagement({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("");
+  const [employmentStartDate, setEmploymentStartDate] = useState("");
   const [memberStatus, setMemberStatus] = useState<"Active" | "Deactivated">("Active");
   const [error, setError] = useState<string | null>(null);
 
@@ -235,6 +237,16 @@ export default function TeamManagement({
       return;
     }
 
+    if (employmentStartDate && (!isDateKey(employmentStartDate) || employmentStartDate > celebrationToday())) {
+      setError("Enter a valid employment start date that is not in the future.");
+      return;
+    }
+    const oldStartDate = currentId ? members.find(m => m.id === currentId)?.employmentStartDate || "" : "";
+    if (!isLive && employmentStartDate !== oldStartDate) {
+      setError("Connect to the shared database before changing employment start dates.");
+      return;
+    }
+
     // Auto-generate a unique placeholder email if not provided
     let finalEmail = email.trim().toLowerCase();
     if (!finalEmail) {
@@ -251,6 +263,7 @@ export default function TeamManagement({
       email: finalEmail,
       role: role.trim(),
       status: memberStatus,
+      ...(employmentStartDate !== oldStartDate ? { employmentStartDate: employmentStartDate || null } : {}),
     };
 
     try {
@@ -279,6 +292,7 @@ export default function TeamManagement({
     // Hide the pseudo-email when editing
     setEmail(member.email.endsWith("@noemail.local") ? "" : member.email);
     setRole(member.role || "");
+    setEmploymentStartDate(isDateKey(member.employmentStartDate) ? member.employmentStartDate : "");
     setMemberStatus(member.status || "Active");
     setCurrentId(member.id);
     setIsEditing(true);
@@ -313,6 +327,7 @@ export default function TeamManagement({
     setName("");
     setEmail("");
     setRole("");
+    setEmploymentStartDate("");
     setMemberStatus("Active");
     setCurrentId(null);
     setIsEditing(false);
@@ -1125,6 +1140,12 @@ export default function TeamManagement({
               </div>
 
               {isEditing && currentId && directoryLeadershipRank({ email }) > 3 && <div className="text-xs text-slate-500 dark:text-slate-400">Current group: <strong className="text-slate-700 dark:text-slate-200">{sectionName(sectionFor(members.find(m => m.id === currentId) || { id: currentId, name, email, role }))}</strong>. Change membership under Manage groups after saving.</div>}
+
+              <div className="space-y-1.5">
+                <label htmlFor="cb-employment-start" className="text-xs font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider">Employment start date (optional)</label>
+                <input id="cb-employment-start" type="date" max={celebrationToday()} value={employmentStartDate} onChange={e=>setEmploymentStartDate(e.target.value)} disabled={!isLive} className="w-full px-3.5 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-white bg-slate-50/50 dark:bg-slate-800/60" />
+                <p className="text-xs text-slate-500 dark:text-slate-400">Used for shared work anniversaries. Enter the confirmed start date, or leave blank.</p>
+              </div>
 
               {/* Status (Active / Deactivated) */}
               {isEditing && (
