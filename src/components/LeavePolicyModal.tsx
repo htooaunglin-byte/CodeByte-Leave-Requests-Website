@@ -31,7 +31,7 @@ export const LeavePolicyModal: React.FC<LeavePolicyModalProps> = ({ isOpen, onCl
   if (!isOpen) return null;
 
   const handleDownloadPdf = () => {
-    generateCodeBytePolicyPdf();
+    void generateCodeBytePolicyPdf().catch(() => window.alert("Unable to download the leave policy. Check your connection and retry."));
   };
 
   return (

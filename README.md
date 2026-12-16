@@ -158,3 +158,45 @@ Open Employees -> Manage groups. Create groups using any unique custom name; use
 ### Verification and rollback
 
 Run `npm install`, `npm run build`, and optionally `npx tsx --test tests/employeeGroups.test.ts` from the project folder before pushing. After deployment test the new group management as an admin and view the same directory as a regular employee. Verify that a non-admin cannot change groups and that employee/asset/leave actions still behave normally. A Git revert of this update restores the previous directory UI; the independent Firestore group settings may remain safely in place for a future re-enable. Reverting the new rules block separately will disable group access without deleting group settings.
+
+## Workspace 4.0 — December 2026
+
+This update builds on v3.1 employee groups. All existing Firebase collections, rules,
+service implementations, leave calculations, employee records and asset workflows
+are retained. No Firebase migration or rules change is required if v3.1 rules
+were already published.
+
+- Overview: role-aware shortcuts, leave balances, pending requests, equipment,
+  team availability and dynamic holidays, derived from existing subscribed data.
+- Ctrl/Cmd+K opens global search for pages, actions, employees and assets; asset
+  results are scoped to the current user's existing inventory permissions.
+- Leave history has a new read-only detail drawer with the existing edit action
+  for administrators. Overview request rows open the same drawer.
+- Custom cohort order supports desktop drag-and-drop using the existing Firestore
+  transaction, alongside the existing up/down buttons. Membership is unchanged.
+- Actual supplied logo images are retained under public/brand-source-*.webp.
+  Transparent cropped bitmap versions and an image-derived favicon replace the
+  old vector logo in the UI. The existing policy PDF content is retained.
+- Page chunks are lazy-loaded, with hover/focus preloading, loading placeholders
+  and a page-level error fallback. jsPDF loads only when a policy PDF is requested.
+- Responsive sidebar, five-item mobile navigation, dialogs, tab indicators,
+  reduced-motion support and saved layout density/last page preferences.
+
+No new npm dependencies. Install and build locally before pushing:
+
+```powershell
+npm install
+npm run build
+npx tsx --test tests/employeeGroups.test.ts tests/workspaceOverview.test.ts
+git status
+git add .
+git commit -m "Modernize CodeByte Workspace v4 with official branding and responsive interactions"
+git push origin main
+```
+
+The offline preparation checks used TypeScript transpilation, Tailwind 4.1
+compilation, nine unit tests and representative Chromium layout previews (not
+an authenticated app run). Full Vite build and live Firebase verification must
+be performed after extraction. Offline PWA service-worker caching, swipe gestures,
+generic record undo, remembered search filters and drag-to-assign employees are
+not included; existing bulk assignment remains available.

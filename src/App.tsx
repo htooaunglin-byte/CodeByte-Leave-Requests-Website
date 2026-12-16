@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef } from "react";
-import { motion, AnimatePresence } from "motion/react";
+import { useState, useEffect, useRef, lazy, Suspense } from "react";
+import { motion, AnimatePresence, MotionConfig } from "motion/react";
 import {
   Users,
   CheckCircle2,
@@ -16,7 +16,7 @@ import {
   Bell,
   Briefcase,
   Laptop,
-  PanelLeftClose, PanelLeftOpen,
+  PanelLeftClose, PanelLeftOpen, LayoutDashboard, Search, Rows3,
   Settings as SettingsIcon
 } from "lucide-react";
 import { teamService, auth, db, leaveService, adminService, assetService } from "./firebase";
@@ -38,10 +38,20 @@ import {
 } from "./types";
 import Logo from "./components/Logo";
 import Login from "./components/Login";
-import TeamManagement from "./components/TeamManagement";
-import LeaveRequests from "./components/LeaveRequests";
-import CompanyAssets from "./components/CompanyAssets";
-import Settings from "./components/Settings";
+import WorkspaceOverview from "./components/WorkspaceOverview";
+import CommandPalette from "./components/CommandPalette";
+import PageLoadBoundary from "./components/PageLoadBoundary";
+const pageLoaders = {
+  "leave-requests": () => import("./components/LeaveRequests"),
+  "team-management": () => import("./components/TeamManagement"),
+  "company-assets": () => import("./components/CompanyAssets"),
+  "settings": () => import("./components/Settings"),
+};
+const LeaveRequests = lazy(pageLoaders["leave-requests"]);
+const TeamManagement = lazy(pageLoaders["team-management"]);
+const CompanyAssets = lazy(pageLoaders["company-assets"]);
+const Settings = lazy(pageLoaders.settings);
+function warmPage(view: ViewType) { if (view !== "overview") void pageLoaders[view]().catch(() => {}); }
 
 const formatDateWithDayOfWeek = (dateStr: string) => {
   if (!dateStr) return "";
@@ -61,7 +71,7 @@ const formatDateWithDayOfWeek = (dateStr: string) => {
   }
 };
 
-export type ViewType = "leave-requests" | "company-assets" | "team-management" | "settings";
+export type ViewType = "overview" | "leave-requests" | "company-assets" | "team-management" | "settings";
 
 const FAKE_DEMO_EMAILS = new Set([
   "sarah.chen@code-byte.io",
@@ -92,11 +102,31 @@ export default function App() {
   const user = sessionEmail && profile?.email === sessionEmail ? profile : null;
 
   // Navigation & View State
-  const [currentView, setCurrentView] = useState<ViewType>("leave-requests");
+  const [currentView, setCurrentView] = useState<ViewType>(() => {
+    try { const saved = localStorage.getItem("codebyte_last_view"); if (saved && ["overview","leave-requests","company-assets","team-management","settings"].includes(saved)) return saved as ViewType; } catch { /* preference only */ }
+    return "overview";
+  });
+  const [compactDensity, setCompactDensity] = useState(() => { try { return localStorage.getItem("codebyte_density") === "compact"; } catch { return false; } });
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [employeeSearch, setEmployeeSearch] = useState<{query:string} | null>(null);
+  useEffect(() => { try { localStorage.setItem("codebyte_density", compactDensity ? "compact" : "comfortable"); } catch { /* preference only */ } }, [compactDensity]);
+  useEffect(() => { if (user) { try { localStorage.setItem("codebyte_last_view", currentView); } catch { /* preference only */ } } }, [currentView, user]);
+  useEffect(() => {
+    if (!user) { setPaletteOpen(false); return; }
+    const shortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        // Do not interrupt a form, existing dialog, or detail drawer.
+        if (document.querySelector(".cb-modal-overlay, .cb-drawer, .cb-leave-detail[open], [role=dialog][aria-modal=true]")) return;
+        event.preventDefault(); setPaletteOpen(v => !v);
+      }
+    };
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [user]);
   const [sidebarCompact, setSidebarCompact] = useState(() => {
     try { return localStorage.getItem("codebyte_sidebar_compact") === "true"; } catch { return false; }
   });
-  const [leaveNavigation, setLeaveNavigation] = useState<{ section: "summary" | "history" | "balances" | "calendar" } | null>(null);
+  const [leaveNavigation, setLeaveNavigation] = useState<{ section: "summary" | "history" | "balances" | "calendar"; action?: "request"; requestId?: string; historyStatus?: "Pending" } | null>(null);
   useEffect(() => {
     try { localStorage.setItem("codebyte_sidebar_compact", String(sidebarCompact)); } catch { /* preference only */ }
   }, [sidebarCompact]);
@@ -566,8 +596,11 @@ export default function App() {
     }
     setUser(null);
     localStorage.removeItem("codebyte_auth_user");
-    setCurrentView("leave-requests");
+    setCurrentView("overview");
     setLeaveNavigation(null);
+    setPaletteOpen(false);
+    setEmployeeSearch(null);
+    setFocusedMemberId(null); setFocusedAssetId(null); setFocusedIssueId(null);
     setIsSidebarOpen(false);
   };
 
@@ -1128,6 +1161,17 @@ export default function App() {
     );
   };
 
+  const goTo = (view: ViewType) => {
+    if (view === "leave-requests" && currentView !== view) setLeaveNavigation(null);
+    setCurrentView(view); setIsSidebarOpen(false); setIsNotificationOpen(false);
+  };
+  const goToLeave = (section: "summary" | "history" | "balances" | "calendar", request = false, requestId?: string, historyStatus?: "Pending") => {
+    goTo("leave-requests"); setLeaveNavigation({section, requestId, historyStatus, ...(request ? {action: "request" as const} : {})});
+  };
+  const goToIssue = (id: string) => { setFocusedAssetId(null); setFocusedIssueId(id); goTo("company-assets"); };
+  const openPalette = () => { setIsSidebarOpen(false); setIsNotificationOpen(false); setPaletteOpen(true); };
+  const toggleTheme = () => setThemeMode(isDarkMode ? "light" : "dark");
+
   // If unauthenticated, show Login
   if (restoringSession && profile) return <main role="status" className="p-6">Restoring your session…</main>;
   if (!user) {
@@ -1135,7 +1179,12 @@ export default function App() {
   }
 
   return (
-    <div className={`cb-shell ${sidebarCompact ? "cb-shell-compact" : ""} min-h-dvh bg-[#F8F9FA] dark:bg-[#0a0b10] flex text-slate-900 dark:text-slate-100 font-sans antialiased`}>
+    <MotionConfig reducedMotion="user">
+    <div className={`cb-shell ${sidebarCompact ? "cb-shell-compact" : ""} ${compactDensity ? "cb-density-compact" : ""} min-h-dvh bg-[#F8F9FA] dark:bg-[#0a0b10] flex text-slate-900 dark:text-slate-100 font-sans antialiased`}>
+      {paletteOpen && <CommandPalette email={user.email} isAdmin={isAdmin} isDark={isDarkMode} compact={compactDensity} members={teamMembers} assets={assets} onClose={()=>setPaletteOpen(false)} onNavigate={goTo} onRequest={()=>goToLeave("summary",true)} onCalendar={()=>goToLeave("calendar")} onBalances={()=>goToLeave("balances")} onEmployee={m=>{
+        if (isAdmin || m.email.toLowerCase().trim() === currentUserEmail) { setEmployeeSearch(null); handleNavigateToEmployee(m.id); }
+        else { setEmployeeSearch({query:m.email || m.name}); goTo("team-management"); }
+      }} onAsset={handleNavigateToAsset} onTheme={toggleTheme} onDensity={()=>setCompactDensity(v=>!v)} />}
       {/* Root-level Notification Dropdown */}
       {renderNotificationDropdown()}
 
@@ -1148,6 +1197,7 @@ export default function App() {
           </span>
         </div>
         <div className="flex items-center gap-2">
+          <button type="button" className="cb-mobile-search" aria-label="Search workspace" onClick={openPalette}><Search size={21}/></button>
           {renderNotificationBell()}
           <button
             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
@@ -1213,9 +1263,11 @@ export default function App() {
             {renderNotificationBell(true)}
           </div>
 
+          <button type="button" className="cb-command-trigger" title="Search workspace (Ctrl+K)" onClick={openPalette}><Search size={17}/><span>Search workspace</span><kbd>Ctrl K</kbd></button>
           {/* Navigation Links */}
           <nav aria-label="Main navigation" className="cb-navigation space-y-1.5">
             <p className="px-3.5 pb-1 text-[10px] font-bold uppercase tracking-widest text-slate-500">Workspace</p>
+            <button type="button" onClick={()=>goTo("overview")} aria-label="Overview" title="Overview" aria-current={currentView === "overview" ? "page" : undefined} className="cb-nav-link w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer text-slate-700 dark:text-slate-300"><LayoutDashboard className="w-4.5 h-4.5"/><span>Overview</span></button>
             {/* 1. Leave Requests */}
             <button
               onClick={() => {
@@ -1226,6 +1278,7 @@ export default function App() {
               aria-label={"Leave Requests"}
               title={"Leave Requests"}
               aria-current={currentView === "leave-requests" ? "page" : undefined}
+              onPointerEnter={e=>{if(e.pointerType === "mouse") warmPage("leave-requests");}} onFocus={()=>warmPage("leave-requests")}
               className={`cb-nav-link w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
                 currentView === "leave-requests"
                   ? "bg-slate-900 text-white dark:bg-indigo-600 dark:text-white shadow-xs font-bold"
@@ -1252,6 +1305,7 @@ export default function App() {
               aria-label={"Employees"}
               title={"Employees"}
               aria-current={currentView === "team-management" ? "page" : undefined}
+              onPointerEnter={e=>{if(e.pointerType === "mouse") warmPage("team-management");}} onFocus={()=>warmPage("team-management")}
               className={`cb-nav-link w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
                 currentView === "team-management"
                   ? "bg-slate-900 text-white dark:bg-indigo-600 dark:text-white shadow-xs font-bold"
@@ -1271,6 +1325,7 @@ export default function App() {
               aria-label={isAdmin ? "Company Assets" : "My Equipment"}
               title={isAdmin ? "Company Assets" : "My Equipment"}
               aria-current={currentView === "company-assets" ? "page" : undefined}
+              onPointerEnter={e=>{if(e.pointerType === "mouse") warmPage("company-assets");}} onFocus={()=>warmPage("company-assets")}
               className={`cb-nav-link w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
                 currentView === "company-assets"
                   ? "bg-slate-900 text-white dark:bg-indigo-600 dark:text-white shadow-xs font-bold"
@@ -1312,6 +1367,7 @@ export default function App() {
               aria-label={"Settings"}
               title={"Settings"}
               aria-current={currentView === "settings" ? "page" : undefined}
+              onPointerEnter={e=>{if(e.pointerType === "mouse") warmPage("settings");}} onFocus={()=>warmPage("settings")}
               className={`cb-nav-link w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
                 currentView === "settings"
                   ? "bg-slate-900 text-white dark:bg-indigo-600 dark:text-white shadow-xs font-bold"
@@ -1390,10 +1446,13 @@ export default function App() {
             </button>
             <span className="cb-breadcrumb-root text-slate-500 dark:text-slate-400">Workspace</span>
             <span aria-hidden="true" className="text-slate-400">/</span>
-            <span className="font-medium truncate">{currentView === "leave-requests" ? "Leave Requests" : currentView === "team-management" ? "Employees" : currentView === "company-assets" ? (isAdmin ? "Company Assets" : "My Equipment") : "Settings"}</span>
+            <span className="font-medium truncate">{currentView === "overview" ? "Overview" : currentView === "leave-requests" ? "Leave Requests" : currentView === "team-management" ? "Employees" : currentView === "company-assets" ? (isAdmin ? "Company Assets" : "My Equipment") : "Settings"}</span>
           </div>
-          <span className="cb-role-label shrink-0 text-xs">{isAdmin ? "Administrator" : "Employee"}</span>
+          <div className="cb-header-actions"><button className="cb-rail-toggle" type="button" title={compactDensity ? "Use comfortable spacing" : "Use compact spacing"} aria-label={compactDensity ? "Use comfortable spacing" : "Use compact spacing"} aria-pressed={compactDensity} onClick={()=>setCompactDensity(v=>!v)}><Rows3 size={18}/></button><span className="cb-role-label shrink-0 text-xs">{isAdmin ? "Administrator" : "Employee"}</span></div>
         </header>
+        <PageLoadBoundary key={currentView}>
+        <Suspense fallback={<div className="cb-page cb-page-skeleton" role="status" aria-label="Loading page"><div/><div/><div/><div/></div>}>
+        {currentView === "overview" && <WorkspaceOverview user={user} isAdmin={isAdmin} isLive={isLive} requests={leaveRequests} assets={assets} issues={issues} loadingLeaves={loadingLeaves} loadingAssets={loadingAssets} loadingIssues={loadingIssues} assetError={assetError} issueError={issueError} holidaysReady={holidaysReady} holidayOverrides={holidayOverrides} onLeave={goToLeave} onAssets={()=>goTo("company-assets")} onEmployees={()=>goTo("team-management")} onAsset={handleNavigateToAsset} onIssue={goToIssue}/>}
         {currentView === "leave-requests" && (
           <LeaveRequests
             user={user}
@@ -1461,6 +1520,8 @@ export default function App() {
             onReturnAsset={handleReturnAsset}
             isLive={isLive}
             isAdmin={isAdmin}
+            searchRequest={employeeSearch}
+            onClearSearchRequest={()=>setEmployeeSearch(null)}
             focusedMemberId={focusedMemberId}
             onClearFocusedMember={() => setFocusedMemberId(null)}
             onNavigateToAsset={handleNavigateToAsset}
@@ -1478,11 +1539,13 @@ export default function App() {
             isAdmin={isAdmin}
           />
         )}
+        </Suspense>
+        </PageLoadBoundary>
       </main>
 
       {/* Direct mobile navigation; the original drawer retains account and connection controls. */}
       <nav className="cb-mobile-nav lg:hidden" aria-label="Quick navigation">
-        {([ ["leave-requests", "Leave", Calendar], ["team-management", "Employees", Users], ["company-assets", isAdmin ? "Assets" : "Equipment", Laptop], ["settings", "Settings", SettingsIcon] ] as const).map(([view, label, Icon]) => (
+        {([ ["overview", "Home", LayoutDashboard], ["leave-requests", "Leave", Calendar], ["team-management", "Employees", Users], ["company-assets", isAdmin ? "Assets" : "Equipment", Laptop], ["settings", "Settings", SettingsIcon] ] as const).map(([view, label, Icon]) => (
           <button key={view} type="button" aria-current={currentView === view ? "page" : undefined} onClick={() => {
             if (view === "leave-requests" && currentView !== view) setLeaveNavigation(null);
             setCurrentView(view);
@@ -1535,5 +1598,6 @@ export default function App() {
         </AnimatePresence>
       </div>
     </div>
+    </MotionConfig>
   );
 }

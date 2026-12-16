@@ -62,6 +62,8 @@ interface TeamManagementProps {
   isLive: boolean;
   isAdmin?: boolean;
   focusedMemberId?: string | null;
+  searchRequest?: {query:string} | null;
+  onClearSearchRequest?: () => void;
   onClearFocusedMember?: () => void;
   onNavigateToAsset?: (assetId: string) => void;
 }
@@ -109,6 +111,7 @@ export default function TeamManagement({
   isLive,
   isAdmin = false,
   focusedMemberId = null,
+  searchRequest, onClearSearchRequest,
   onClearFocusedMember,
   onNavigateToAsset,
 }: TeamManagementProps) {
@@ -136,6 +139,10 @@ export default function TeamManagement({
     }, err => { setGroupsOnline(false); setGroupsError(err.message || "Unable to load employee groups."); });
   }, [user.email]);
 
+
+  useEffect(() => {
+    if (searchRequest) { setSearch(searchRequest.query); setGroupFilter("all"); onClearSearchRequest?.(); }
+  }, [searchRequest, onClearSearchRequest]);
 
   // Form states
   const [isEditing, setIsEditing] = useState(false);

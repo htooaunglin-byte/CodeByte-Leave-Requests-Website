@@ -1,4 +1,3 @@
-import { jsPDF } from "jspdf";
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -11,6 +10,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 }
 
 export async function generateCodeBytePolicyPdf() {
+  const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({
     orientation: "portrait",
     unit: "mm",

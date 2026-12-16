@@ -38,6 +38,7 @@ import {
 } from "lucide-react";
 
 import { LeavePolicyModal } from "./LeavePolicyModal";
+import LeaveDetailPanel from "./LeaveDetailPanel";
 import { generateCodeBytePolicyPdf } from "../utils/generatePolicyPdf";
 
 type LeaveSection = "summary" | "calendar" | "conflicts" | "balances" | "history" | "statistics" | "all";
@@ -53,7 +54,7 @@ interface LeaveRequestsProps {
   holidaysReady: boolean;
   holidayError: string | null;
   onRetryHolidays: () => void;
-  navigationRequest?: { section: "summary" | "history" | "balances" | "calendar" } | null;
+  navigationRequest?: { section: "summary" | "history" | "balances" | "calendar"; action?: "request"; requestId?: string; historyStatus?: "Pending" } | null;
 }
 
 export default function LeaveRequests({ 
@@ -262,6 +263,7 @@ export default function LeaveRequests({
 
   // Admin Edit Leave Request states
   const [editingRequest, setEditingRequest] = useState<LeaveRequest | null>(null);
+  const [detailRequestId, setDetailRequestId] = useState<string | null>(null);
   const [editLeaveType, setEditLeaveType] = useState<LeaveType>("Annual Leave");
   const [editStartDate, setEditStartDate] = useState<string>("");
   const [editEndDate, setEditEndDate] = useState<string>("");
@@ -359,6 +361,16 @@ export default function LeaveRequests({
     if (!navigationRequest) return;
     setLeaveSection(navigationRequest.section);
     window.scrollTo({ top: 0, behavior: "instant" });
+    if (navigationRequest.requestId) setDetailRequestId(navigationRequest.requestId);
+    if (navigationRequest.historyStatus) {
+      setActiveHistoryTab(isAdmin ? "team-history" : "my-history"); setSelectedHistoryStatus(navigationRequest.historyStatus);
+      setSelectedEmployeeEmail("all"); setSelectedHistoryLeaveType("all"); setSelectedHistoryYear("all"); setHistorySearchQuery(""); setCurrentPage(1);
+    }
+    if (navigationRequest.action === "request") {
+      setSuccess(null); setError(null); setAdminFormOpen(false); setShowSentConfirmation(false); setFormOpen(true);
+      const timer = window.setTimeout(()=>formRef.current?.scrollIntoView({behavior:"smooth",block:"start"}),150);
+      return ()=>window.clearTimeout(timer);
+    }
   }, [navigationRequest]);
   useEffect(() => {
     if (!isAdmin && leaveSection === "statistics") setLeaveSection("summary");
@@ -1477,8 +1489,10 @@ export default function LeaveRequests({
 
   const leavesOnSelectedDate = getApprovedLeavesForDate(selectedCalDate);
 
+  const detailRequest = detailRequestId ? requests.find(r=>r.id === detailRequestId && (isAdmin || r.requestorEmail.toLowerCase().trim() === currentUserEmail.toLowerCase().trim())) : undefined;
   return (
     <div className="cb-page cb-leave-page min-w-0 p-4 sm:p-6 xl:p-8 space-y-5 sm:space-y-6 flex-1 max-w-7xl mx-auto w-full">
+      {detailRequest && <LeaveDetailPanel request={detailRequest} days={getDaysDifference(detailRequest.startDate,detailRequest.endDate)*(detailRequest.dayType === "AM" || detailRequest.dayType === "PM" ? .5 : 1)} isAdmin={isAdmin} calendarReady={holidaysReady} onClose={()=>setDetailRequestId(null)} onEdit={()=>handleOpenEditModal(detailRequest)}/>}
       {!holidaysReady && <div role="status" className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-3 text-sm text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
         <span>{holidayError || "Synchronizing the company holiday calendar…"} Leave counts are provisional; new leave submissions, edits and approvals are paused.</span>
         <button type="button" className="rounded-lg border border-amber-300 dark:border-amber-700 px-3 py-1.5 font-semibold text-xs" onClick={onRetryHolidays}>Retry calendar</button>
@@ -1611,7 +1625,7 @@ export default function LeaveRequests({
           </button>
 
           <button
-            onClick={() => generateCodeBytePolicyPdf()}
+            onClick={() => void generateCodeBytePolicyPdf().catch(err => setError(err instanceof Error ? err.message : "Unable to download the leave policy. Please retry."))}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 cb-primary bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-bold transition shadow-xs cursor-pointer"
             title="Download PDF Document"
           >
@@ -1750,7 +1764,7 @@ export default function LeaveRequests({
 
       {/* Leave Request Form */}
       {formOpen && (
-        <div ref={formRef} className="bg-white p-6 rounded-2xl border border-slate-200/60 shadow-md max-w-xl animate-fade-in">
+        <div ref={formRef} className="cb-leave-form bg-white p-6 rounded-2xl border border-slate-200/60 shadow-md max-w-xl animate-fade-in">
           <h2 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2 border-b border-slate-100 pb-2">
             <CalendarIcon className="w-5 h-5 text-slate-500" />
             New Leave Request
@@ -2124,7 +2138,7 @@ export default function LeaveRequests({
 
       {/* Log Historical Leave Form (Admin-Only) */}
       {isAdmin && adminFormOpen && (
-        <div ref={adminFormRef} className="bg-white p-6 rounded-2xl border border-indigo-200 shadow-md max-w-xl animate-fade-in">
+        <div ref={adminFormRef} className="cb-leave-form bg-white p-6 rounded-2xl border border-indigo-200 shadow-md max-w-xl animate-fade-in">
           <h2 className="text-lg font-bold text-indigo-900 mb-4 flex items-center gap-2 border-b border-indigo-50 pb-2">
             <CalendarIcon className="w-5 h-5 text-indigo-600" />
             Log Historical Leave (Admin)
@@ -2599,7 +2613,7 @@ export default function LeaveRequests({
                           key={req.id} 
                           initial={{ opacity: 0, x: -16 }}
                           animate={{ opacity: 1, x: 0 }}
-                          transition={{ duration: 0.25, delay: idx * 0.04 }}
+                          transition={{ duration: 0.16 }}
                           className="bg-slate-50/50 border border-slate-200/50 rounded-xl p-3 flex items-center gap-2.5 shadow-2xs w-full min-w-0"
                         >
                           {renderAvatar(req.requestorEmail, "w-8 h-8 text-xs font-bold")}
@@ -2648,7 +2662,7 @@ export default function LeaveRequests({
                           key={req.id} 
                           initial={{ opacity: 0, x: -16 }}
                           animate={{ opacity: 1, x: 0 }}
-                          transition={{ duration: 0.25, delay: idx * 0.04 }}
+                          transition={{ duration: 0.16 }}
                           className="bg-slate-50/50 border border-slate-200/50 rounded-xl p-3 flex items-center gap-2.5 shadow-2xs w-full min-w-0"
                         >
                           {renderAvatar(req.requestorEmail, "w-8 h-8 text-xs font-bold")}
@@ -3753,7 +3767,7 @@ export default function LeaveRequests({
                             key={req.id}
                             initial={{ opacity: 0, x: -16 }}
                             animate={{ opacity: 1, x: 0 }}
-                            transition={{ duration: 0.25, delay: idx * 0.04 }}
+                            transition={{ duration: 0.16 }}
                             className="hover:bg-slate-50/60 dark:hover:bg-slate-800/50 transition bg-white dark:bg-slate-900"
                           >
                             <td role="cell" data-label={activeHistoryTab === "my-history" ? "Leave type" : "Employee"} className="py-4 px-6 font-semibold text-slate-850 dark:text-slate-200 bg-white dark:bg-slate-900">
@@ -3801,6 +3815,7 @@ export default function LeaveRequests({
                             </td>
                             <td role="cell" data-label="Reason / notes" className="py-4 px-6 text-slate-500 dark:text-slate-400 max-w-xs bg-white dark:bg-slate-900">
                               <div className="truncate" title={req.reason}>{req.reason}</div>
+                              <div className="cb-history-detail-link"><span className={`cb-request-status cb-request-${req.status.toLowerCase()}`}>{req.status}</span><button type="button" onClick={()=>setDetailRequestId(req.id)} className="cb-text-button" aria-label={`View ${req.requestorName}'s leave request`}>Details <ExternalLink size={12}/></button></div>
                               {req.attachments && req.attachments.length > 0 && (
                                 <div className="flex flex-wrap gap-1.5 mt-1.5">
                                   {req.attachments.map((att, attIdx) => (

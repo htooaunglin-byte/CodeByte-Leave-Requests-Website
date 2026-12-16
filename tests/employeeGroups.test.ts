@@ -44,3 +44,13 @@ test("invalid settings rejected and leader assignments never change directory pl
   assert.equal(directorySection(leader,g),"leadership"); assert.equal(directoryGroupId(leader,g),null); assert.equal(directorySection(a,g),"ungrouped");
   assert.deepEqual(readEmployeeGrouping(g),g);
 });
+test("drag reorder moves a group to the target position without changing membership", () => {
+  let g=change(create(),{type:"create",id:"g3",name:"Cohort 3"});
+  g=change(g,{type:"assign",ids:[a.id],groupId:"g1"});
+  const reordered=change(g,{type:"reorder",id:"g1",targetId:"g3"});
+  assert.deepEqual(reordered.groups.map(g=>g.id),["g2","g3","g1"]);
+  assert.equal(directoryGroupId(a,reordered),"g1");
+  assert.deepEqual(g.groups.map(g=>g.id),["g1","g2","g3"]);
+  assert.deepEqual(change(reordered,{type:"reorder",id:"g1",targetId:"g2"}).groups.map(g=>g.id),["g1","g2","g3"]);
+  assert.throws(()=>change(g,{type:"reorder",id:"g1",targetId:"gone"}),/destination/);
+});

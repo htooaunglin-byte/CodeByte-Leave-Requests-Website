@@ -39,6 +39,7 @@ export type GroupChange =
   | { type: "create"; id: string; name: string }
   | { type: "rename"; id: string; name: string }
   | { type: "move"; id: string; direction: -1 | 1 }
+  | { type: "reorder"; id: string; targetId: string }
   | { type: "delete"; id: string }
   | { type: "assign"; ids: string[]; groupId: string | null };
 
@@ -73,6 +74,10 @@ export function applyGroupChange(current: EmployeeGrouping, change: GroupChange)
     if (change.type === "delete") {
       groups.splice(index, 1);
       for (const id of Object.keys(assignments)) if (assignments[id] === change.id) delete assignments[id];
+    } else if (change.type === "reorder") {
+      const target = groups.findIndex(g => g.id === change.targetId);
+      if (target === -1) throw new Error("The destination group no longer exists.");
+      if (index !== target) { const [moved] = groups.splice(index, 1); groups.splice(target, 0, moved); }
     } else {
       const target = index + change.direction;
       if (target >= 0 && target < groups.length) [groups[index], groups[target]] = [groups[target], groups[index]];

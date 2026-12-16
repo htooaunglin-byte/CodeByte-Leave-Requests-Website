@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Edit2, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Edit2, Plus, Trash2, X, GripVertical } from "lucide-react";
 import type { TeamMember } from "../types";
 import { directoryGroupId, directoryLeadershipRank, directorySection, directorySectionName, sortDirectoryMembers, type EmployeeGrouping, type GroupChange } from "../employeeGroups";
 import { changeEmployeeGroups, newEmployeeGroupId } from "../employeeGroupService";
@@ -27,6 +27,8 @@ export default function EmployeeGroups({ grouping, members, writable, onClose }:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
   const locked = !writable || busy;
 
   const eligible = useMemo(() => sortDirectoryMembers(members.filter(m => directoryLeadershipRank(m) > 3), grouping), [members, grouping]);
@@ -80,7 +82,7 @@ export default function EmployeeGroups({ grouping, members, writable, onClose }:
           {grouping.groups.length === 0 && <p className="text-xs text-slate-500 dark:text-slate-400 py-3">No custom groups yet. Create your first group above.</p>}
           <div className="cb-group-list divide-y divide-slate-100 dark:divide-slate-800">
             {grouping.groups.map((group, index) => (
-              <div key={group.id} className="py-3 space-y-2">
+              <div key={group.id} className={`py-3 space-y-2 ${dropTarget === group.id ? "cb-group-drop-target" : ""}`} onDragOver={e=>{if(!locked && dragging && dragging!==group.id){e.preventDefault();e.dataTransfer.dropEffect="move";setDropTarget(group.id);}}} onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node))setDropTarget(null);}} onDrop={e=>{e.preventDefault();const id=dragging;setDragging(null);setDropTarget(null);if(id && id!==group.id && !locked)void save(()=>({type:"reorder",id,targetId:group.id}),"Group order saved.");}}>
                 {editing === group.id ? (
                   <form className="flex flex-wrap gap-2" onSubmit={e => { e.preventDefault(); void save(() => ({ type: "rename", id: group.id, name: rename }), "Group renamed.", () => setEditing(null)); }}>
                     <input aria-label={`Rename ${group.name}`} required maxLength={80} value={rename} disabled={locked} onChange={e => setRename(e.target.value)} className={`${inputClass} flex-1 min-w-[8rem]`} />
@@ -89,6 +91,7 @@ export default function EmployeeGroups({ grouping, members, writable, onClose }:
                   </form>
                 ) : (
                   <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="cb-group-drag" title="Drag to reorder; use arrow buttons for keyboard or touch" draggable={!locked} aria-hidden="true" aria-disabled={locked} onDragStart={e=>{if(locked){e.preventDefault();return;}e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",group.id);setDragging(group.id);}} onDragEnd={()=>{setDragging(null);setDropTarget(null);}}><GripVertical size={17}/></span>
                     <div className="min-w-0 flex-1"><p className="text-sm font-medium text-slate-900 dark:text-white break-words">{group.name}</p><p className="text-xs text-slate-500 dark:text-slate-400">{countFor(group.id)} employees</p></div>
                     <div className="flex flex-wrap items-center gap-1">
                       <button type="button" aria-label={`Move ${group.name} up`} title="Move up" disabled={locked || index === 0} onClick={() => void save(() => ({ type: "move", id: group.id, direction: -1 }), "Group order saved.")} className={buttonClass}><ArrowUp className="w-4 h-4" /></button>
