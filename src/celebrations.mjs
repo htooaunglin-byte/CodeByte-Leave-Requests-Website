@@ -53,3 +53,13 @@ export function upcomingAnniversaries(members, today) {
   return [...events.values()].sort(compareEvents);
 }
 export function compareEvents(a,b) { return a.date.localeCompare(b.date) || a.name.localeCompare(b.name) || a.kind.localeCompare(b.kind); }
+
+// Cohort milestones are not limited to the birthday reminder window.
+export function nextAnnualMilestone(startDate,today) {
+  if (!isDateKey(startDate) || !isDateKey(today) || startDate > today) return null;
+  const [startYear,month,day] = startDate.split('-').map(Number);
+  let year = Math.max(startYear+1,Number(today.slice(0,4)));
+  let date = occurrence(year,month,day);
+  if (date < today) date = occurrence(++year,month,day);
+  return {date,daysAway:Math.round((Date.parse(date)-Date.parse(today))/DAY),years:year-startYear};
+}

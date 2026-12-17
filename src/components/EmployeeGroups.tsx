@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Edit2, Plus, Trash2, X, GripVertical } from "lucide-react";
+import { ArrowDown, ArrowUp, Edit2, Plus, Trash2, X, GripVertical, CalendarDays } from "lucide-react";
 import type { TeamMember } from "../types";
-import { directoryGroupId, directoryLeadershipRank, directorySection, directorySectionName, sortDirectoryMembers, type EmployeeGrouping, type GroupChange } from "../employeeGroups";
+import { directoryGroupId, directoryLeadershipRank, directorySection, directorySectionName, sortDirectoryMembers, parseCohortDates, type EmployeeGrouping, type GroupChange } from "../employeeGroups";
+import { celebrationToday } from "../celebrations.mjs";
+import { cohortMembers, cohortStartDate } from "../cohortAnniversaries";
 import { changeEmployeeGroups, newEmployeeGroupId } from "../employeeGroupService";
 
 const inputClass = "cb-group-input min-w-0 w-full rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-3 py-2 text-sm";
@@ -17,6 +19,10 @@ interface Props {
 
 export default function EmployeeGroups({ grouping, members, writable, onClose }: Props) {
   const [newName, setNewName] = useState("");
+  const [dateEditing, setDateEditing] = useState<string | null>(null);
+  const [groupDate, setGroupDate] = useState("");
+  const [importOpen, setImportOpen] = useState(false);
+  const [importText, setImportText] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [rename, setRename] = useState("");
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -79,6 +85,14 @@ export default function EmployeeGroups({ grouping, members, writable, onClose }:
             <input aria-label="New group name" placeholder="e.g. Cohort 1" maxLength={80} required disabled={locked} value={newName} onChange={e => setNewName(e.target.value)} className={`${inputClass} flex-1 min-w-[8rem]`} />
             <button type="submit" disabled={locked || !newName.trim()} className={primaryClass}><Plus className="w-4 h-4" /> Create</button>
           </form>
+          {grouping.groups.length > 0 && <div className="space-y-2">
+            <button type="button" className={buttonClass} disabled={locked} onClick={()=>setImportOpen(v=>!v)}><CalendarDays size={15}/> {importOpen?"Close date import":"Import cohort joining dates"}</button>
+            {importOpen && <form className="space-y-2 rounded-md border border-slate-200 dark:border-slate-700 p-3" onSubmit={e=>{e.preventDefault();void save(()=>({type:"import-anniversary-dates",entries:parseCohortDates(importText)}),"Cohort joining dates saved.",()=>{setImportText("");setImportOpen(false);});}}>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Paste one existing group name and confirmed joining date per line (name,YYYY-MM-DD). Existing different dates will not be overwritten.</p>
+              <textarea aria-label="Cohort joining dates" rows={5} className={inputClass} placeholder={'Group name,YYYY-MM-DD'} value={importText} onChange={e=>setImportText(e.target.value)} disabled={locked}/>
+              <button type="submit" className={primaryClass} disabled={locked||!importText.trim()}>Save joining dates</button>
+            </form>}
+          </div>}
           {grouping.groups.length === 0 && <p className="text-xs text-slate-500 dark:text-slate-400 py-3">No custom groups yet. Create your first group above.</p>}
           <div className="cb-group-list divide-y divide-slate-100 dark:divide-slate-800">
             {grouping.groups.map((group, index) => (
@@ -101,6 +115,14 @@ export default function EmployeeGroups({ grouping, members, writable, onClose }:
                     </div>
                   </div>
                 )}
+                <div className="pl-1 flex flex-wrap items-center gap-2">
+                  {dateEditing === group.id ? <form className="flex flex-wrap items-center gap-2 w-full" onSubmit={e=>{e.preventDefault();void save(()=>({type:"set-anniversary-date",id:group.id,date:groupDate||null}),"Anniversary date saved.",()=>setDateEditing(null));}}>
+                    <label className="text-xs text-slate-500 dark:text-slate-400" htmlFor={`group-date-${group.id}`}>Joining date</label>
+                    <input id={`group-date-${group.id}`} type="date" max={celebrationToday()} className={`${inputClass} flex-1 min-w-[9rem]`} value={groupDate} onChange={e=>setGroupDate(e.target.value)} disabled={locked}/>
+                    <button type="submit" className={primaryClass} disabled={locked}>Save</button><button type="button" className={buttonClass} disabled={busy} onClick={()=>setDateEditing(null)}>Cancel</button>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 w-full">Leave blank and save to turn off this group's anniversary.</p>
+                  </form>:<><span className="text-xs text-slate-500 dark:text-slate-400">{cohortStartDate(group,cohortMembers(group,grouping,members))?`Joined ${cohortStartDate(group,cohortMembers(group,grouping,members))}`:"No anniversary date"}</span><button type="button" className="text-xs font-medium text-indigo-600 dark:text-indigo-400 disabled:opacity-50" disabled={locked} onClick={()=>{setGroupDate(cohortStartDate(group,cohortMembers(group,grouping,members))||"");setDateEditing(group.id);}}>{cohortStartDate(group,cohortMembers(group,grouping,members))?"Edit joining date":"Set joining date"}</button></>}
+                </div>
                 {deleting === group.id && <div className="rounded-md border border-rose-200 dark:border-rose-900 p-3 space-y-2">
                   <p className="text-xs text-slate-700 dark:text-slate-300">Delete <strong>{group.name}</strong>? Its {countFor(group.id)} employees will move to Ungrouped. No employee account or other data will be removed.</p>
                   <div className="flex flex-wrap gap-2"><button type="button" disabled={locked} className="rounded-md bg-rose-700 text-white px-3 py-2 text-xs font-medium disabled:opacity-50" onClick={() => void save(() => ({ type: "delete", id: group.id }), "Group deleted. Its employees are now ungrouped.", () => setDeleting(null))}>Delete group</button><button type="button" disabled={busy} className={buttonClass} onClick={() => setDeleting(null)}>Cancel</button></div>

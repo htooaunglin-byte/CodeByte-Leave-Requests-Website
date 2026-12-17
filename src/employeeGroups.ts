@@ -1,5 +1,7 @@
 // Employee directory organization only. Neither groups nor ranks grant access.
-export interface EmployeeGroup { id: string; name: string }
+import { isDateKey, celebrationToday } from "./celebrations.mjs";
+
+export interface EmployeeGroup { id: string; name: string; anniversaryStartDate?: string | null }
 export interface EmployeeGrouping {
   groups: EmployeeGroup[];
   assignments: Record<string, string>;
@@ -41,7 +43,20 @@ export type GroupChange =
   | { type: "move"; id: string; direction: -1 | 1 }
   | { type: "reorder"; id: string; targetId: string }
   | { type: "delete"; id: string }
-  | { type: "assign"; ids: string[]; groupId: string | null };
+  | { type: "assign"; ids: string[]; groupId: string | null }
+  | { type: "set-anniversary-date"; id: string; date: string | null }
+  | { type: "import-anniversary-dates"; entries: {name: string; date: string}[] }; 
+
+const validStart = (date: unknown) => isDateKey(date) && date <= celebrationToday();
+export function parseCohortDates(text: string): {name: string; date: string}[] {
+  const entries = text.split(/\r?\n/).filter(line => line.trim()).map(line => {
+    const parts = line.split(',').map(part => part.trim());
+    if (parts.length !== 2 || !parts[0] || !validStart(parts[1])) throw new Error("Use one group name,YYYY-MM-DD per line, with a confirmed past or current date.");
+    return {name:parts[0], date:parts[1]};
+  });
+  if (!entries.length || entries.length > 200 || new Set(entries.map(e=>e.name.toLowerCase())).size !== entries.length) throw new Error("Enter 1–200 unique group names.");
+  return entries;
+}
 
 export function applyGroupChange(current: EmployeeGrouping, change: GroupChange): EmployeeGrouping {
   const groups = current.groups.map(group => ({ ...group }));
@@ -54,6 +69,17 @@ export function applyGroupChange(current: EmployeeGrouping, change: GroupChange)
     }
     if (Object.keys(assignments).length > 2000) throw new Error("Employee group assignment limit reached (2,000).");
     return { groups, assignments };
+  }
+  if (change.type === "import-anniversary-dates") {
+    const entries = parseCohortDates(change.entries.map(e => `${e.name},${e.date}`).join("\n"));
+    for (const entry of entries) {
+      const matches = groups.filter(g => g.name.trim().toLowerCase() === entry.name.toLowerCase());
+      if (matches.length !== 1) throw new Error(`Group not found or ambiguous: ${entry.name}. Check the exact group name.`);
+      const group = matches[0];
+      if (group.anniversaryStartDate && group.anniversaryStartDate !== entry.date) throw new Error(`${group.name} already has a different date. Edit it individually to replace it.`);
+      group.anniversaryStartDate = entry.date;
+    }
+    return {groups, assignments};
   }
   const index = groups.findIndex(g => g.id === change.id);
   if (change.type === "create" || change.type === "rename") {
@@ -71,7 +97,10 @@ export function applyGroupChange(current: EmployeeGrouping, change: GroupChange)
     }
   } else {
     if (index === -1) throw new Error("That group no longer exists.");
-    if (change.type === "delete") {
+    if (change.type === "set-anniversary-date") {
+      if (change.date !== null && !validStart(change.date)) throw new Error("Choose a valid past or current joining date.");
+      groups[index].anniversaryStartDate = change.date;
+    } else if (change.type === "delete") {
       groups.splice(index, 1);
       for (const id of Object.keys(assignments)) if (assignments[id] === change.id) delete assignments[id];
     } else if (change.type === "reorder") {

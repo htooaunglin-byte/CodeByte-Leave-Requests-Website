@@ -1216,3 +1216,25 @@ html.dark .cb-celebrations { --cb-birthday:#f5a8c1; --cb-birthday-bg:#452c3b; --
 @container cb-celebrations (min-width:640px) { .cb-celebrations-columns { grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.5rem; } .cb-celebration-column + .cb-celebration-column { border-top:0;padding-top:0;border-left:1px solid var(--cb-border);padding-left:1.5rem; } }
 @media(max-width:480px){ .cb-celebrations-refresh span { display:none; } .cb-celebrations-refresh { width:40px;justify-content:center; } .cb-celebration-today {padding:.85rem;} .cb-celebration-today-decor{opacity:.25;} }
 @media(prefers-reduced-motion:reduce){ .cb-celebration-row{transition:none;} }
+
+/* Cohort milestones: one card per dynamic employee group, not one card per person. */
+.cb-cohort-list {display:grid;gap:.65rem;list-style:none;padding:0;margin:0;}
+.cb-cohort-milestone {position:relative;min-width:0;padding:.85rem;border:1px solid var(--cb-border);background:var(--cb-surface);border-radius:8px;}
+.cb-cohort-near {border-color:color-mix(in srgb,var(--cb-work) 35%,var(--cb-border));}
+.cb-cohort-today {background:var(--cb-work-bg);border-color:color-mix(in srgb,var(--cb-work) 40%,var(--cb-border));}
+.cb-cohort-milestone-head {display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;}
+.cb-cohort-date {width:48px;min-height:54px;padding:.35rem;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;line-height:1.1;background:var(--cb-work-bg);color:var(--cb-work);border-radius:7px;}
+.cb-cohort-date strong {font-size:1.2rem;font-weight:700;font-variant-numeric:tabular-nums;} .cb-cohort-date span {font-size:.68rem;font-weight:650;} .cb-cohort-date small {font-size:.59rem;margin-top:.15rem;}
+.cb-cohort-title {flex:1;min-width:9rem;}
+.cb-cohort-title-row {display:flex;align-items:baseline;gap:.4rem;flex-wrap:wrap;}
+.cb-cohort-title-row h4 {font-size:.89rem;font-weight:650;color:var(--cb-ink);overflow-wrap:anywhere;}
+.cb-cohort-title-row span {font-size:.69rem;color:var(--cb-muted);}
+.cb-cohort-title p {font-size:.78rem;line-height:1.35;color:var(--cb-work);font-weight:600;margin-top:.18rem;overflow-wrap:anywhere;}
+.cb-cohort-countdown {display:inline-flex;align-items:center;gap:.25rem;color:var(--cb-muted);font-size:.71rem;white-space:nowrap;font-weight:550;flex:none;}
+.cb-cohort-near .cb-cohort-countdown,.cb-cohort-today .cb-cohort-countdown {color:var(--cb-work);}
+.cb-cohort-members {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:.35rem .65rem;list-style:none;padding:.7rem 0 0;margin:.7rem 0 0;border-top:1px solid var(--cb-border);}
+.cb-cohort-members li {display:flex;align-items:baseline;gap:.35rem;color:var(--cb-ink);font-size:.73rem;line-height:1.5;overflow-wrap:anywhere;min-width:0;}
+.cb-cohort-member-dot {width:5px;height:5px;background:var(--cb-work);border-radius:50%;display:inline-block;flex:none;transform:translateY(-1px);opacity:.7;}
+.cb-cohort-greeting {margin-top:.7rem;font-size:.75rem;color:var(--cb-work);line-height:1.45;}
+.cb-cohort-individual {margin-top:.8rem;font-size:.75rem;color:var(--cb-muted);}
+.cb-cohort-individual summary {cursor:pointer;padding:.35rem 0;}

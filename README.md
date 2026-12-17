@@ -294,3 +294,17 @@ Administrators can enter a confirmed, optional Employment start date under Emplo
 ### Local verification and deployment
 
 Extract the incremental ZIP directly into the existing project; preserve .git and local configuration. Run `npm install`, `npm run build`, and `node --test tests/celebrations.test.mjs`. The date and API tests use mocked upstream responses, not production Firebase or n8n. The API requires a Vercel deployment (plain Vite dev server does not host it). Existing dependency lockfiles are unchanged.
+
+## v4.6 - Cohort anniversary milestones
+
+Overview > Team celebrations now has one card per configured employee group. It shows the next annual anniversary (even beyond 30 days), years completed at that anniversary, a countdown, and all current active group members. On the anniversary date the card becomes a congratulations greeting. Dates follow the Yangon calendar and leap-day behavior used by birthdays. Birthdays retain their existing 30-day window and live n8n integration. Individual anniversaries for employees not represented by a cohort milestone are still available without duplicating cohort members.
+
+### Configure joining dates once
+
+Go to Employees > Manage groups. Use Set joining date / Edit joining date on any existing group, or Import cohort joining dates to paste lines in the format `Group name,YYYY-MM-DD` (one per line, matching the existing group names). Import applies the changes atomically, preserves all group IDs and memberships, and rejects unknown groups or conflicts with previously saved dates. An explicit group date stays with the group when it is renamed or its membership changes. If an explicit date has not been set, a group can use the existing confirmed employment dates only when every current active member has exactly the same start date. A blank saved group date disables that group's anniversary. Only administrators can edit these settings. No actual group dates or employee names are embedded as application data. Current membership, not individual tenure after transfers, is shown on the cohort celebration card.
+
+Dates are optional fields inside the existing `team_settings/groups` document; existing group rules already permit the groups list. No new collections, Firestore rules, n8n setup, Vercel environment variables, or npm dependencies are required. Group dates follow the existing signed-in group read permissions. This feature is a dashboard reminder, not a new email or push-notification workflow.
+
+### Verify and deploy
+
+Extract the v4.6 incremental ZIP directly over v4.5, then run `npm install`, `npm run build`, `node --test tests/celebrations.test.mjs`, and `npx tsx --test tests/employeeGroups.test.ts tests/cohortAnniversaries.test.ts`. The tests cover milestone calculations, group membership, leap years, transaction transformation, and existing birthday/API behavior. Verify live group membership and the date save after deploying.

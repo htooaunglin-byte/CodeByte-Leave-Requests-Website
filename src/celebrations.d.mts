@@ -5,3 +5,5 @@ export function nextCelebration(month:number, day:number, today:string, startYea
 export function upcomingBirthdays(rows:unknown[], today:string): CelebrationEvent[];
 export function upcomingAnniversaries(members: {id?:string; name:string; status?:string; employmentStartDate?:string|null}[], today:string): CelebrationEvent[];
 export function compareEvents(a:CelebrationEvent,b:CelebrationEvent):number;
+
+export function nextAnnualMilestone(startDate:unknown,today:string): {date:string;daysAway:number;years:number}|null;
