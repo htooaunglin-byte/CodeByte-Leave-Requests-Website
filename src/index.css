@@ -1269,3 +1269,36 @@ html.dark .cb-celebrations { --cb-birthday:#f5a8c1; --cb-birthday-bg:#452c3b; --
  @media(min-width:640px) {.cb-modal-overlay > :first-child {animation:cb-motion-pop 260ms cubic-bezier(.2,.8,.25,1);}}
 }
 @media(prefers-reduced-motion:reduce) {.cb-toast-countdown {display:none;} .cb-hold-confirm[data-holding=true]::before {transition:none;transform:scaleX(0);} .cb-hold-confirm[data-holding=true] {outline:2px solid currentColor;outline-offset:2px;}}
+
+/* Motion 2.1: stronger mount entrances; never replay on data refresh. */
+@media (prefers-reduced-motion:no-preference) {
+ @keyframes cb21-rise {from {opacity:0;translate:0 24px;} to {opacity:1;translate:0 0;}}
+ @keyframes cb21-page {from {opacity:.15;translate:0 14px;} to {opacity:1;translate:0 0;}}
+ @keyframes cb21-pop {0% {opacity:0;scale:.92;translate:0 14px;} 72% {opacity:1;scale:1.015;translate:0 0;} 100% {opacity:1;scale:1;translate:0 0;}}
+ @keyframes cb21-digit {from {opacity:.2;translate:0 12px;} to {opacity:1;translate:0 0;}}
+ .cb-main .cb-page:not(.cb-overview):not(.cb-page-skeleton) {animation:cb21-page 420ms cubic-bezier(.2,.75,.25,1) backwards;}
+ .cb-main .cb-overview {animation:none;}
+ .cb-overview > .cb-overview-intro,.cb-overview-metrics > button,.cb-overview > .cb-overview-section,.cb-overview > .cb-celebrations,.cb-overview-column > * {animation:cb21-rise 560ms cubic-bezier(.16,1,.3,1) backwards;}
+ .cb-overview-metrics > button:nth-child(1) {animation-delay:70ms;}
+ .cb-overview-metrics > button:nth-child(2) {animation-delay:150ms;}
+ .cb-overview-metrics > button:nth-child(3) {animation-delay:230ms;}
+ .cb-overview-metrics > button:nth-child(4) {animation-delay:310ms;}
+ .cb-overview > .cb-office-section {animation-delay:390ms;}
+ .cb-overview > .cb-celebrations {animation-delay:470ms;}
+ .cb-overview-column > :nth-child(1) {animation-delay:550ms;}
+ .cb-overview-column > :nth-child(2) {animation-delay:630ms;}
+ .cb-overview-column > :nth-child(3) {animation-delay:710ms;}
+ .cb-number-digit {display:inline-block;animation:cb21-digit 420ms cubic-bezier(.16,1,.3,1);}
+ .cb-command-dialog[open] {animation:cb21-pop 420ms cubic-bezier(.2,.8,.25,1);}
+ .cb-command-dialog::backdrop {backdrop-filter:blur(4px);}
+ .cb-modal-overlay {backdrop-filter:blur(4px) !important;}
+ @media(min-width:640px) {.cb-modal-overlay > :first-child {animation:cb21-pop 420ms cubic-bezier(.2,.8,.25,1);}}
+ .cb-toast-check {animation:cb-toast-check 500ms cubic-bezier(.2,.8,.25,1);}
+ .cb-shell :is(.cb-primary,.cb-nav-link,.cb-overview-metrics > button,.cb-equipment-nav > button,.cb-leave-tabs > button) {transition:background-color 180ms,color 180ms,scale 180ms,box-shadow 180ms;}
+ .cb-shell :is(.cb-primary,.cb-nav-link,.cb-equipment-nav > button,.cb-leave-tabs > button):active:not(:disabled) {scale:.96;}
+ @media(hover:hover) {.cb-overview-metrics > button:hover {box-shadow:inset 0 -3px var(--cb-accent);}.cb-office-person:hover {translate:0 -2px;box-shadow:0 5px 15px #0002;}.cb-office-person {transition:translate 200ms,box-shadow 200ms;}}
+ .cb-submit-motion {position:relative;overflow:hidden;isolation:isolate;transition:border-radius 250ms;}
+ .cb-submit-motion[data-cb-busy=true] {border-radius:999px;}
+ .cb-submit-motion[data-cb-busy=true]::after {content:'';position:absolute;bottom:0;height:4px;width:45%;left:0;background:currentColor;animation:cb21-progress 900ms ease-in-out infinite alternate;pointer-events:none;}
+ @keyframes cb21-progress {to {translate:125% 0;}}
+}

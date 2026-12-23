@@ -7,10 +7,10 @@ export function RollingNumber({value}:{value:number|string}) {
     const from=previous.current;
     if(typeof value!=='number'||typeof from!=='number'||matchMedia('(prefers-reduced-motion: reduce)').matches){previous.current=value;setShown(value);return;}
     let frame=0;const start=performance.now();
-    const tick=(now:number)=>{const t=Math.min(1,(now-start)/320);const next=Math.round(from+(value-from)*(1-Math.pow(1-t,3)));previous.current=next;setShown(next);if(t<1)frame=requestAnimationFrame(tick);};
+    const tick=(now:number)=>{const t=Math.min(1,(now-start)/650);const next=Math.round(from+(value-from)*(1-Math.pow(1-t,3)));previous.current=next;setShown(next);if(t<1)frame=requestAnimationFrame(tick);};
     frame=requestAnimationFrame(tick);return ()=>cancelAnimationFrame(frame);
   },[value]);
-  return <span aria-label={String(value)} className="cb-motion-number">{shown}</span>;
+  return <span aria-label={String(value)} className="cb-motion-number"><span key={String(value)} className="cb-number-digit">{shown}</span></span>;
 }
 
 export function HoldConfirm({onConfirm,busy}:{onConfirm:()=>void;busy:boolean}) {

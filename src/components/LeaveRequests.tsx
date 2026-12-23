@@ -2126,10 +2126,11 @@ export default function LeaveRequests({
               <button
                 type="submit"
                 disabled={submitting || !holidaysReady}
-                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-sm font-semibold flex items-center justify-center gap-2 shadow-xs transition disabled:opacity-55 cursor-pointer"
+                data-cb-busy={submitting}
+                className="cb-submit-motion px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-sm font-semibold flex items-center justify-center gap-2 shadow-xs transition disabled:opacity-55 cursor-pointer"
               >
                 {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                Submit Request
+                {submitting ? "Submitting…" : "Submit Request"}
               </button>
             </div>
           </form>

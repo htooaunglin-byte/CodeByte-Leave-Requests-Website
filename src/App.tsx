@@ -1569,9 +1569,10 @@ export default function App() {
           {toasts.map((toast) => (
             <motion.div
               key={toast.id}
-              initial={{ opacity: 0, y: 20, scale: 0.9 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.85, y: -10, transition: { duration: 0.2 } }}
+              initial={{ opacity: 0, x: 32, y: 16, scale: 0.94 }}
+              animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.92, x: 32, transition: { duration: 0.25 } }}
+              transition={{ type: "spring", stiffness: 330, damping: 26 }}
               layout
               className={`cb-motion-toast pointer-events-auto relative overflow-hidden flex items-start gap-3 p-4 rounded-xl shadow-lg border backdrop-blur-md transition-all w-full select-none ${
                 toast.type === "success"
