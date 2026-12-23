@@ -1573,7 +1573,7 @@ export default function App() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, scale: 0.85, y: -10, transition: { duration: 0.2 } }}
               layout
-              className={`pointer-events-auto flex items-start gap-3 p-4 rounded-xl shadow-lg border backdrop-blur-md transition-all w-full select-none ${
+              className={`cb-motion-toast pointer-events-auto relative overflow-hidden flex items-start gap-3 p-4 rounded-xl shadow-lg border backdrop-blur-md transition-all w-full select-none ${
                 toast.type === "success"
                   ? "bg-emerald-600 dark:bg-emerald-950 text-white border-emerald-500/30"
                   : toast.type === "error"
@@ -1583,7 +1583,7 @@ export default function App() {
                   : "bg-slate-900 dark:bg-slate-950 text-white border-slate-800"
               }`}
             >
-              {toast.type === "success" && <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-100" />}
+              {toast.type === "success" && <CheckCircle2 className="cb-toast-check w-5 h-5 shrink-0 text-emerald-100" />}
               {toast.type === "error" && <AlertTriangle className="w-5 h-5 shrink-0 text-rose-100" />}
               {toast.type === "warning" && <AlertTriangle className="w-5 h-5 shrink-0 text-amber-100" />}
               {toast.type === "info" && <Briefcase className="w-5 h-5 shrink-0 text-indigo-100" />}
@@ -1593,11 +1593,13 @@ export default function App() {
               </div>
 
               <button
+                aria-label="Dismiss notification"
                 onClick={() => setToasts((prev) => prev.filter((t) => t.id !== toast.id))}
                 className="p-1 rounded-md hover:bg-white/10 text-white/80 hover:text-white transition cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
+              <span aria-hidden="true" className="cb-toast-countdown"/>
             </motion.div>
           ))}
         </AnimatePresence>

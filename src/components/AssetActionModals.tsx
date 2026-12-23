@@ -1,3 +1,4 @@
+import { HoldConfirm } from "./MotionExtras";
 import { useState, useEffect, FormEvent } from "react";
 import {
   assetLocations, towerLocation, accessoryOptions, isAssetAssignable,
@@ -1546,7 +1547,7 @@ export function RetireOrDeleteModal({
           >
             Cancel
           </button>
-          <button
+          {mode === "delete" ? <HoldConfirm key={asset.id} busy={submitting} onConfirm={handleConfirm}/> :           <button
             type="button"
             disabled={submitting}
             onClick={handleConfirm}
@@ -1561,7 +1562,7 @@ export function RetireOrDeleteModal({
               : mode === "delete"
               ? "Delete asset"
               : "Retire Asset"}
-          </button>
+          </button>}
         </div>
       </div>
     </div>

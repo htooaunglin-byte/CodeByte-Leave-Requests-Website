@@ -1238,3 +1238,34 @@ html.dark .cb-celebrations { --cb-birthday:#f5a8c1; --cb-birthday-bg:#452c3b; --
 .cb-cohort-greeting {margin-top:.7rem;font-size:.75rem;color:var(--cb-work);line-height:1.45;}
 .cb-cohort-individual {margin-top:.8rem;font-size:.75rem;color:var(--cb-muted);}
 .cb-cohort-individual summary {cursor:pointer;padding:.35rem 0;}
+
+/* CodeByte Motion 2.0: restrained, mount-only entrances and action feedback. */
+@keyframes cb-motion-enter { from {opacity:0;translate:0 9px;} to {opacity:1;translate:0 0;} }
+@keyframes cb-motion-pop { from {opacity:0;scale:.97;} to {opacity:1;scale:1;} }
+@keyframes cb-toast-drain { from {transform:scaleX(1);} to {transform:scaleX(0);} }
+@keyframes cb-toast-check { 0% {scale:.65;} 65% {scale:1.15;} 100% {scale:1;} }
+.cb-hold-confirm {position:relative;overflow:hidden;touch-action:none;user-select:none;isolation:isolate;cursor:pointer;}
+.cb-hold-confirm::before {content:'';position:absolute;inset:0;background:rgb(255 255 255 / .28);transform:scaleX(0);transform-origin:left;transition:transform 350ms ease-out;z-index:-1;}
+.cb-hold-confirm[data-holding=true]::before {transform:scaleX(1);transition:transform 1500ms linear;}
+.cb-hold-confirm[data-busy=true]::before {transform:scaleX(1);}
+.cb-motion-number {font-variant-numeric:tabular-nums;}
+.cb-toast-countdown {position:absolute;bottom:0;left:0;right:0;height:3px;background:rgb(255 255 255 / .65);transform-origin:left;animation:cb-toast-drain 4500ms linear forwards;pointer-events:none;}
+@media (prefers-reduced-motion:no-preference) {
+ .cb-overview-metrics > button,.cb-overview > .cb-overview-section,.cb-overview-column > * {animation:cb-motion-enter 300ms cubic-bezier(.2,.75,.25,1) backwards;}
+ .cb-overview-metrics > :nth-child(2),.cb-overview-column > :nth-child(2) {animation-delay:45ms;}
+ .cb-overview-metrics > :nth-child(3),.cb-overview-column > :nth-child(3) {animation-delay:90ms;}
+ .cb-overview-metrics > :nth-child(4) {animation-delay:135ms;}
+ .cb-overview > .cb-office-section {animation-delay:145ms;}
+ .cb-overview > .cb-celebrations {animation-delay:185ms;}
+ .cb-overview-column > * {animation-delay:210ms;}
+ .cb-overview-column > :nth-child(2) {animation-delay:245ms;}
+ .cb-overview-column > :nth-child(3) {animation-delay:280ms;}
+ .cb-main > .cb-page:not(.cb-overview) {animation:cb-motion-enter 240ms ease-out;}
+ .cb-toast-check {animation:cb-toast-check 280ms ease-out;}
+ .cb-command-dialog[open] {animation:cb-motion-pop 230ms cubic-bezier(.2,.8,.25,1);}
+ .cb-command-entry {transition:background 140ms ease,color 140ms ease;}
+ .cb-page-skeleton > div {background:linear-gradient(100deg,var(--cb-surface-hover) 25%,var(--cb-border) 50%,var(--cb-surface-hover) 75%);background-size:220% 100%;animation:cb-motion-shimmer 1.5s linear infinite;}
+ @keyframes cb-motion-shimmer {to {background-position:-220% 0;}}
+ @media(min-width:640px) {.cb-modal-overlay > :first-child {animation:cb-motion-pop 260ms cubic-bezier(.2,.8,.25,1);}}
+}
+@media(prefers-reduced-motion:reduce) {.cb-toast-countdown {display:none;} .cb-hold-confirm[data-holding=true]::before {transition:none;transform:scaleX(0);} .cb-hold-confirm[data-holding=true] {outline:2px solid currentColor;outline-offset:2px;}}
