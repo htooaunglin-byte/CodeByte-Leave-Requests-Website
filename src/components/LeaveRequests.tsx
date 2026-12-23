@@ -54,7 +54,7 @@ interface LeaveRequestsProps {
   holidaysReady: boolean;
   holidayError: string | null;
   onRetryHolidays: () => void;
-  navigationRequest?: { section: "summary" | "history" | "balances" | "calendar"; action?: "request"; requestId?: string; historyStatus?: "Pending" | "Approved" } | null;
+  navigationRequest?: { section: "summary" | "history" | "balances" | "calendar"; action?: "request"; requestId?: string; historyStatus?: "Pending" | "Approved"; personalType?: string } | null;
 }
 
 export default function LeaveRequests({ 
@@ -366,6 +366,9 @@ export default function LeaveRequests({
       setActiveHistoryTab(isAdmin ? "team-history" : "my-history"); setSelectedHistoryStatus(navigationRequest.historyStatus);
       setSelectedEmployeeEmail("all"); setSelectedHistoryLeaveType("all"); setSelectedHistoryYear("all"); setHistorySearchQuery(""); setCurrentPage(1);
     }
+    if (navigationRequest.personalType) {
+      setActiveHistoryTab("my-history"); setSelectedHistoryStatus("all"); setSelectedEmployeeEmail("all"); setSelectedHistoryLeaveType(navigationRequest.personalType); setSelectedHistoryYear("all"); setHistorySearchQuery(""); setCurrentPage(1);
+    }
     if (navigationRequest.action === "request") {
       setSuccess(null); setError(null); setAdminFormOpen(false); setShowSentConfirmation(false); setFormOpen(true);
       const timer = window.setTimeout(()=>formRef.current?.scrollIntoView({behavior:"smooth",block:"start"}),150);
@@ -454,7 +457,7 @@ export default function LeaveRequests({
   }, [leaveRequests]);
 
   useEffect(() => {
-    if (isAdmin) {
+    if (isAdmin && !navigationRequest?.personalType) {
       setActiveHistoryTab("team-history");
     } else {
       setActiveHistoryTab("my-history");
@@ -1147,7 +1150,7 @@ export default function LeaveRequests({
       if (selectedEmployeeEmail !== "all" && req.requestorEmail?.toLowerCase().trim() !== selectedEmployeeEmail.toLowerCase().trim()) {
         return false;
       }
-      if (selectedHistoryLeaveType !== "all" && req.leaveType !== selectedHistoryLeaveType) {
+      if (selectedHistoryLeaveType !== "all" && (selectedHistoryLeaveType === "Casual & Urgent" ? !["Casual Leave", "Urgent Leave"].includes(req.leaveType) : req.leaveType !== selectedHistoryLeaveType)) {
         return false;
       }
       if (selectedHistoryStatus !== "all" && req.status !== selectedHistoryStatus) {
@@ -1184,7 +1187,7 @@ export default function LeaveRequests({
     });
 
   const myFilteredRequests = myRequests.filter(req => {
-    if (selectedHistoryLeaveType !== "all" && req.leaveType !== selectedHistoryLeaveType) {
+    if (selectedHistoryLeaveType !== "all" && (selectedHistoryLeaveType === "Casual & Urgent" ? !["Casual Leave", "Urgent Leave"].includes(req.leaveType) : req.leaveType !== selectedHistoryLeaveType)) {
       return false;
     }
     if (selectedHistoryStatus !== "all" && req.status !== selectedHistoryStatus) {
@@ -3628,6 +3631,7 @@ export default function LeaveRequests({
                 >
                   <option value="all">All Types</option>
                   <option value="Annual Leave">Annual Leave</option>
+                  <option value="Casual & Urgent">Casual & Urgent Leave</option>
                   <option value="Casual Leave">Casual Leave</option>
                   <option value="Medical Leave">Medical Leave</option>
                   <option value="Urgent Leave">Urgent Leave</option>

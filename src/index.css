@@ -1327,3 +1327,16 @@ html.dark .cb-celebrations { --cb-birthday:#f5a8c1; --cb-birthday-bg:#452c3b; --
 .cb3-clear,.cb3-record-note {display:flex;align-items:center;gap:.5rem;font-size:.8rem;color:var(--cb-muted);}
 .cb3-record-note {padding:.75rem;border:1px solid var(--cb-border);border-radius:10px;}
 @media(prefers-reduced-motion:no-preference){.cb3-type-grid button,.cb3-actions button,.cb3-duration button {transition:transform .2s,background .2s,border-color .2s,box-shadow .2s;}.cb3-type-grid button:active,.cb3-actions button:active,.cb3-duration button:active {transform:scale(.96);}.cb-overview-progress i {animation:cb3-grow .75s ease-out backwards;transform-origin:left;}@keyframes cb3-grow {from{transform:scaleX(0)}to{transform:scaleX(1)}}}
+
+/* Workspace 3.1: personal balance cards */
+.cb-overview-metrics {grid-template-columns:repeat(3,minmax(0,1fr));}
+.cb31-balance-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px;}
+.cb31-balance-card {--ring:#6489df;display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0;padding:16px;border:1px solid var(--cb-border);border-radius:16px;background:var(--cb-surface);cursor:pointer;text-align:left;}
+.cb31-casual {--ring:#2da98b;}.cb31-medical {--ring:#a281d5;}.cb31-low {--ring:#d97706;}.cb31-empty {--ring:#e05263;}
+.cb31-balance-title,.cb31-balance-meta {display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;font-size:.82rem;}
+.cb31-balance-title {font-weight:650;}.cb31-balance-meta,.cb31-balance-card>small {color:var(--cb-muted);font-size:.75rem;}
+.cb31-ring {position:relative;width:132px;max-width:100%;aspect-ratio:1;}.cb31-ring svg {width:100%;height:100%;fill:none;stroke-width:8;}.cb31-track {stroke:var(--cb-border);}.cb31-fill {stroke:var(--ring);stroke-linecap:round;}.cb31-ring-label {position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}.cb31-ring-label strong {font-size:2rem;line-height:1.1;font-variant-numeric:tabular-nums;}.cb31-ring-label small {font-size:.65rem;color:var(--cb-muted);}
+.cb31-balance-card:focus-visible {outline:2px solid var(--cb-accent);outline-offset:3px;}
+@media(prefers-reduced-motion:no-preference){.cb31-fill {animation:cb31-ring-in 850ms cubic-bezier(.2,.75,.25,1) both;transition:stroke-dasharray 500ms ease,stroke 250ms;}.cb31-balance-card {transition:transform 220ms,box-shadow 220ms,border-color 220ms;}.cb31-balance-card:hover {transform:translateY(-3px);box-shadow:0 8px 22px #0001;border-color:var(--ring);}.cb31-balance-card:active {transform:scale(.98);}}
+@keyframes cb31-ring-in {from {stroke-dasharray:0 100;}}
+@media(max-width:639px){.cb-overview-metrics {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}.cb-overview-metrics>button {padding:.65rem .45rem;}.cb31-balance-grid {grid-template-columns:1fr;}.cb31-balance-card {display:grid;grid-template-columns:100px minmax(0,1fr);gap:5px 12px;}.cb31-ring {grid-column:1;grid-row:1/4;width:100px;}.cb31-balance-title,.cb31-balance-meta,.cb31-balance-card>small {grid-column:2;}.cb31-ring-label strong {font-size:1.6rem;}.cb31-ring-label small {font-size:.57rem;}}

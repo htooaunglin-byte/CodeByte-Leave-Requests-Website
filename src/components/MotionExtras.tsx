@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 
-export function RollingNumber({value}:{value:number|string}) {
-  const [shown,setShown]=useState(value);
-  const previous=useRef(value);
+export function RollingNumber({value,animateOnMount=false,precision=0}:{value:number|string;animateOnMount?:boolean;precision?:number}) {
+  const [shown,setShown]=useState(animateOnMount && typeof value==='number'?0:value);
+  const previous=useRef(animateOnMount && typeof value==='number'?0:value);
   useEffect(()=>{
     const from=previous.current;
     if(typeof value!=='number'||typeof from!=='number'||matchMedia('(prefers-reduced-motion: reduce)').matches){previous.current=value;setShown(value);return;}
     let frame=0;const start=performance.now();
-    const tick=(now:number)=>{const t=Math.min(1,(now-start)/650);const next=Math.round(from+(value-from)*(1-Math.pow(1-t,3)));previous.current=next;setShown(next);if(t<1)frame=requestAnimationFrame(tick);};
+    const tick=(now:number)=>{const t=Math.min(1,(now-start)/650);const next=Number((from+(value-from)*(1-Math.pow(1-t,3))).toFixed(precision));previous.current=next;setShown(next);if(t<1)frame=requestAnimationFrame(tick);};
     frame=requestAnimationFrame(tick);return ()=>cancelAnimationFrame(frame);
-  },[value]);
+  },[value,precision]);
   return <span aria-label={String(value)} className="cb-motion-number"><span key={String(value)} className="cb-number-digit">{shown}</span></span>;
 }
 

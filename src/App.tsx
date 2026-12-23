@@ -126,7 +126,7 @@ export default function App() {
   const [sidebarCompact, setSidebarCompact] = useState(() => {
     try { return localStorage.getItem("codebyte_sidebar_compact") === "true"; } catch { return false; }
   });
-  const [leaveNavigation, setLeaveNavigation] = useState<{ section: "summary" | "history" | "balances" | "calendar"; action?: "request"; requestId?: string; historyStatus?: "Pending" | "Approved" } | null>(null);
+  const [leaveNavigation, setLeaveNavigation] = useState<{ section: "summary" | "history" | "balances" | "calendar"; action?: "request"; requestId?: string; historyStatus?: "Pending" | "Approved"; personalType?: string } | null>(null);
   useEffect(() => {
     try { localStorage.setItem("codebyte_sidebar_compact", String(sidebarCompact)); } catch { /* preference only */ }
   }, [sidebarCompact]);
@@ -1166,8 +1166,8 @@ export default function App() {
     setCurrentView(view); setIsSidebarOpen(false); setIsNotificationOpen(false);
   };
   const goHome = () => { goTo("overview"); window.scrollTo({ top: 0, behavior: "instant" }); };
-  const goToLeave = (section: "summary" | "history" | "balances" | "calendar", request = false, requestId?: string, historyStatus?: "Pending" | "Approved") => {
-    goTo("leave-requests"); setLeaveNavigation({section, requestId, historyStatus, ...(request ? {action: "request" as const} : {})});
+  const goToLeave = (section: "summary" | "history" | "balances" | "calendar", request = false, requestId?: string, historyStatus?: "Pending" | "Approved", personalType?: string) => {
+    goTo("leave-requests"); setLeaveNavigation({section, requestId, historyStatus, personalType, ...(request ? {action: "request" as const} : {})});
   };
   const goToIssue = (id: string) => { setFocusedAssetId(null); setFocusedIssueId(id); goTo("company-assets"); };
   const openPalette = () => { setIsSidebarOpen(false); setIsNotificationOpen(false); setPaletteOpen(true); };
