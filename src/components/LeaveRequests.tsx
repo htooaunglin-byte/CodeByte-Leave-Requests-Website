@@ -1775,31 +1775,26 @@ export default function LeaveRequests({
             {renderLeaveQuotaWidget(currentUserEmail, { showTitle: false })}
           </div>
 
-          <form onSubmit={handleSubmitRequest} className="space-y-4">
+          <form onSubmit={handleSubmitRequest} className="space-y-4 cb3-request-form">
+            <p className="cb3-record-note"><CheckCircle2 size={16}/> Leave is recorded directly when submitted. No approval is required.</p>
             <div>
               <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
                 Leave Type
               </label>
-              <select
-                value={leaveType}
-                onChange={(e) => setLeaveType(e.target.value as LeaveType)}
-                className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-indigo-500 transition cursor-pointer"
-              >
-                <option value="Annual Leave">Annual Leave (10 days max/yr)</option>
-                <option value="Casual Leave">Casual Leave (6 days max/yr)</option>
-                <option value="Medical Leave">Medical Leave (24 days max/yr)</option>
-                <option value="Unpaid Leave">Unpaid Leave</option>
-              </select>
+              <div className="cb3-type-grid" role="group" aria-label="Leave type">
+                {([['Annual Leave','10 days / year'],['Casual Leave','6 days / year'],['Medical Leave','24 days / year'],['Unpaid Leave','No paid quota']] as [LeaveType,string][]).map(([type,caption])=><button key={type} type="button" aria-pressed={leaveType===type} onClick={()=>setLeaveType(type)}><strong>{type}</strong><small>{caption}</small>{leaveType===type&&<Check size={16}/>}</button>)}
+              </div>
             </div>
 
             <div>
               <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">
                 Duration / Portion of Day
               </label>
-              <div className="grid grid-cols-3 gap-2 bg-slate-50 p-1.5 rounded-xl border border-slate-150/50">
+              <div className="cb3-duration grid grid-cols-3 gap-2 bg-slate-50 p-1.5 rounded-xl border border-slate-150/50">
                 {(["Full Day", "AM", "PM"] as const).map((option) => (
                   <button
                     key={option}
+                    aria-pressed={dayType===option}
                     type="button"
                     onClick={() => {
                       setDayType(option);
@@ -1813,7 +1808,7 @@ export default function LeaveRequests({
                         : "text-slate-500 hover:text-slate-850"
                     }`}
                   >
-                    {option === "Full Day" ? "Full Day" : option === "AM" ? "AM (Half)" : "PM (Half)"}
+                    {option === "Full Day" ? "Full Day" : option === "AM" ? "Morning (AM)" : "Afternoon (PM)"}
                   </button>
                 ))}
               </div>
@@ -1942,6 +1937,9 @@ export default function LeaveRequests({
               const effectiveEndDate = isHalfDay ? startDate : endDate;
               const rawDays = getDaysDifference(startDate, effectiveEndDate);
               const weight = rawDays * (isHalfDay ? 0.5 : 1.0);
+              const limit = leaveType === 'Annual Leave' ? 10 : leaveType === 'Medical Leave' ? 24 : leaveType === 'Unpaid Leave' ? null : 6;
+              const used = requests.filter(r=>r.requestorEmail?.toLowerCase().trim()===currentUserEmail.toLowerCase().trim() && r.status!=='Denied' && r.startDate?.slice(0,4)===startDate.slice(0,4) && (leaveType==='Casual Leave'||leaveType==='Urgent Leave'?['Casual Leave','Urgent Leave'].includes(r.leaveType):r.leaveType===leaveType)).reduce((sum,r)=>sum+getDaysDifference(r.startDate,r.endDate)*(r.dayType==='AM'||r.dayType==='PM' ? .5 : 1),0);
+              const quota=validateLeaveQuota(currentUserEmail,leaveType,startDate,effectiveEndDate,dayType);
               const overlappingHolidays = getBurmeseHolidaysInRange(startDate, effectiveEndDate);
               const overlaps = getTeamOverlapsForRange(currentUserEmail, startDate, effectiveEndDate);
               
@@ -1971,6 +1969,8 @@ export default function LeaveRequests({
                     )}
                   </div>
 
+                  {holidaysReady && !loading && rawDays>0 && limit!==null && <div className="cb3-impact"><span>Estimated {startDate.slice(0,4)} balance after recording</span><strong>{Math.max(0,limit-used-weight)} days</strong>{!quota.valid&&<p role="status">{quota.errorMsg}</p>}</div>}
+                  {holidaysReady && !loading && rawDays>0 && overlaps.length===0 && <p className="cb3-clear"><CheckCircle2 size={15}/> No overlapping team leave found.</p>}
                   {/* Row 2: Overlapping Holidays Notice (if any) */}
                   {overlappingHolidays.length > 0 && (
                     <div className="p-2 bg-amber-50/90 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/60 rounded-lg text-xs text-amber-900 dark:text-amber-200 space-y-1">

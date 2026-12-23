@@ -1302,3 +1302,28 @@ html.dark .cb-celebrations { --cb-birthday:#f5a8c1; --cb-birthday-bg:#452c3b; --
  .cb-submit-motion[data-cb-busy=true]::after {content:'';position:absolute;bottom:0;height:4px;width:45%;left:0;background:currentColor;animation:cb21-progress 900ms ease-in-out infinite alternate;pointer-events:none;}
  @keyframes cb21-progress {to {translate:125% 0;}}
 }
+
+/* Workspace 3.0: leave-first overview and request controls */
+.cb-overview-intro {padding:clamp(1rem,3vw,2rem);border:1px solid var(--cb-border);border-radius:18px;background:linear-gradient(115deg,var(--cb-surface-hover),transparent);}
+.cb3-clock {display:flex;align-items:center;gap:.4rem;color:var(--cb-muted);font-size:.76rem;margin-top:.7rem;}
+.cb-overview-metrics {gap:12px;border:0;}
+.cb-overview-metrics > button,.cb-overview-metrics > button + button {border:1px solid var(--cb-border);border-radius:14px;background:var(--cb-surface);padding:1rem;}
+.cb-overview-metrics > button > span {display:flex;align-items:center;gap:.4rem;}
+.cb-overview-metrics > button > small {flex-wrap:wrap;}
+.cb-overview-metrics > button:nth-child(3) {border-left:1px solid var(--cb-border);}
+.cb-overview-progress {height:8px;}
+.cb-overview-balances > div > small {display:block;margin-top:.4rem;color:var(--cb-muted);font-size:.72rem;}
+.cb3-actions {display:grid;gap:.55rem;}
+.cb3-actions button {display:flex;align-items:center;gap:.65rem;padding:.8rem;border:1px solid var(--cb-border);border-radius:10px;text-align:left;}
+.cb3-actions button:hover {background:var(--cb-surface-hover);}
+.cb3-type-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;}
+.cb3-type-grid button {position:relative;display:flex;flex-direction:column;gap:.3rem;text-align:left;padding:.9rem;border:1px solid var(--cb-border);border-radius:12px;background:var(--cb-surface);color:inherit;cursor:pointer;}
+.cb3-type-grid button small {font-size:.72rem;color:var(--cb-muted);}
+.cb3-type-grid button[aria-pressed=true] {border-color:var(--cb-accent);box-shadow:inset 0 0 0 1px var(--cb-accent);background:var(--cb-surface-hover);}
+.cb3-type-grid button svg {position:absolute;right:.6rem;top:.6rem;color:var(--cb-accent);}
+.cb3-type-grid button strong {padding-right:1rem;font-size:.85rem;}
+.cb3-impact {display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem;padding:.7rem;border:1px solid var(--cb-border);border-radius:8px;font-size:.8rem;}
+.cb3-impact p {width:100%;color:#dc6464;}
+.cb3-clear,.cb3-record-note {display:flex;align-items:center;gap:.5rem;font-size:.8rem;color:var(--cb-muted);}
+.cb3-record-note {padding:.75rem;border:1px solid var(--cb-border);border-radius:10px;}
+@media(prefers-reduced-motion:no-preference){.cb3-type-grid button,.cb3-actions button,.cb3-duration button {transition:transform .2s,background .2s,border-color .2s,box-shadow .2s;}.cb3-type-grid button:active,.cb3-actions button:active,.cb3-duration button:active {transform:scale(.96);}.cb-overview-progress i {animation:cb3-grow .75s ease-out backwards;transform-origin:left;}@keyframes cb3-grow {from{transform:scaleX(0)}to{transform:scaleX(1)}}}
